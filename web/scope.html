@@ -2416,11 +2416,13 @@ function atisCard() {
   loadAtis();
   const id = home[0], d = atis.get(srv + id);
   if (!d) return '<div class="atis"><i>ATIS</i><span class="dim">loading…</span></div>';
-  const kind = { arr:'ARRIVAL ', dep:'DEPARTURE ', combined:'', if:'INFINITE FLIGHT ' };
-  let h = '';
-  for (const x of d.atis || []) h += `<div class="atis"><i>${kind[x.type] ?? ''}ATIS${x.code ? ' <b>' + esc(x.code) + '</b>' : ''}${x.time ? ' · ' + esc(x.time) + 'Z' : ''}</i>${esc(x.text)}</div>`;
+  // real-arr / real-dep / real-combined: the real airport's D-ATIS, which a sim site shows when its own has none
+  const kind = { arr:'ARRIVAL ', dep:'DEPARTURE ', combined:'', if:'INFINITE FLIGHT ' }, real = x => /^real-/.test(x.type);
+  const own = (d.atis || []).filter(x => !real(x));
+  let h = !own.length && (d.atis || []).length ? `<div class="atis"><span class="dim">No ATIS open here on ${esc(srvName())}; the real airport's ATIS picks the runways in use.</span></div>` : '';
+  for (const x of d.atis || []) h += `<div class="atis"><i>${real(x) ? 'REAL-WORLD ' + (kind[x.type.slice(5)] ?? '') : kind[x.type] ?? ''}ATIS${x.code ? ' <b>' + esc(x.code) + '</b>' : ''}${x.time ? ' · ' + esc(x.time) + 'Z' : ''}</i>${esc(x.text)}</div>`;
   const u = procUse(id);
-  if (u) h += `<div class="atis use"><i>Runways in use${u.given ? '' : ', read from the ATIS'}</i>${[['Landing', [...u.arr.keys()].map(k => k + (u.arr.get(k).size ? ' (' + [...u.arr.get(k)].join(', ') + ')' : ''))], ['departing', [...u.dep]]]
+  if (u) h += `<div class="atis use"><i>Runways in use${u.given ? '' : own.length ? ', read from the ATIS' : ', read from the real-world ATIS'}</i>${[['Landing', [...u.arr.keys()].map(k => k + (u.arr.get(k).size ? ' (' + [...u.arr.get(k)].join(', ') + ')' : ''))], ['departing', [...u.dep]]]
     .filter(([, v]) => v.length).map(([w, v], i) => `${i ? ' · ' + w : w} <b>${esc(v.join(' '))}</b>`).join('')}</div>`;
   if (d.metar && d.metar.raw) h += `<div class="atis"><i>${SITE.metar_label || 'METAR'}${d.metar.cat ? ' · ' + esc(d.metar.cat) : ''}</i>${esc(d.metar.raw)}</div>`;
   if (!(d.atis || []).length) h += `<div class="atis"><span class="dim">${has('servers') || SITE.network ? `No ATIS open here on ${esc(srvName())}.` : home[4] === 'US' ? 'No D-ATIS published for this airport.' : 'ATIS text is only available for US airports (FAA D-ATIS).'}</span></div>`;
