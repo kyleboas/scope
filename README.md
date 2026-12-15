@@ -12,11 +12,6 @@ scope gives every site the page (canvas, no build step), airports and runways, I
 diagrams laid on the map and the rest of the FAA's charts (SIDs, STARs, approaches, minimums; US), OSM ground maps, a street map or satellite background (MAP), weather radar, ATIS/METAR, split view, measuring, layers, ARR/DEP and altitude filters. See
 [livescope's README](https://github.com/kyleboas/livescope#readme) for the full feature list.
 
-**Play** (▶ in the header, next to the timelapse button; on with KSFO picked): opens
-[playscope](https://playscope.kyleboas.com) in a new tab with the aircraft on the screen as they are (live, or the
-timelapse frame shown), with their routes where known. Pick the frequencies you want to work there; each aircraft
-starts where it was and the AI works the rest.
-
 ## Run
 
 Check scope out next to a site and point the server at the site's directory:
