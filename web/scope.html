@@ -2003,8 +2003,10 @@ function frame() {
   requestAnimationFrame(frame);
 }
 function resize() {
-  for (const s of scopes) { const r = s.el.getBoundingClientRect();
-    s.cv.width = s.map.width = Math.round(r.width * dpr()); s.cv.height = s.map.height = Math.round(r.height * dpr()); }
+  // only when the size changed: setting a canvas's size clears it, even to the same size, and the page shows that blank frame
+  // (a blink every few seconds: the header is measured again, and this called, whenever one of its buttons changes)
+  for (const s of scopes) { const r = s.el.getBoundingClientRect(), w = Math.round(r.width * dpr()), h = Math.round(r.height * dpr());
+    if (s.cv.width !== w || s.cv.height !== h) { s.cv.width = s.map.width = w; s.cv.height = s.map.height = h; } }
   document.body.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
   mapKey = '';
 }
