@@ -217,9 +217,7 @@
   #fhprof .tip { position:absolute; top:2px; pointer-events:none; background:#1c1c1e; border:1px solid var(--line); border-radius:5px; padding:1px 7px;
                  font:11px/1.4 var(--mono); color:var(--fg); white-space:nowrap; } #fhprof .tip i { font-style:normal; color:var(--dim); }
   body.tl #gnote { top:calc(var(--top) + 36px); }
-  /* listen (header button): the input picker, and what was heard last */
   header .ic:not([hidden]) { display:flex; align-items:center; } header .ic svg { width:15px; height:15px; }
-  #lsBtn.on { color:var(--fg); } #lsBtn.on::after { content:'●'; font-size:8px; margin-left:2px; } #lsBtn.hear { color:#fff; text-shadow:0 0 6px #fff8; }
   /* the airport's board (feature 'board'): departures and arrivals, and its hours (arrivals #3987e5, departures #d95926) */
   #bdp { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; padding:9px 0 6px; background:var(--card); font:12px/1.45 var(--mono); color:var(--fg2); }
   body.bdOpen #card { display:none !important; }   /* the board takes the airport card's place; ✕ or the card's link go between them */
@@ -249,21 +247,6 @@
   #bdp .lb.hd { cursor:default; border-top:0; padding-top:2px; padding-bottom:3px; color:var(--dim); } #bdp .lb.hd > * { font-size:10px; letter-spacing:.06em; }   /* the row keeps 12px, so its ch columns match the rows below */ #bdp .lb.hd:hover { background:none; }
   #bdp .lb.hd button { position:relative; overflow:visible; white-space:nowrap; padding:2px 0; font-size:10px; letter-spacing:.06em; text-align:right; color:var(--dim); } #bdp .lb.hd button:hover { background:none; color:var(--fg); } #bdp .lb.hd button.on { color:var(--fg); } #bdp .lb.hd button.on::after { content:attr(data-dir); position:absolute; left:100%; margin-left:1px; }
   #bdp .note { padding:6px 10px 0; font-size:11px; color:var(--dim); white-space:normal; }
-  #lsp { position:absolute; right:8px; top:var(--top); z-index:4; width:min(340px, calc(100% - 16px)); max-height:calc(100% - var(--top) - 8px); overflow:auto; background:var(--bg);
-         border:1px solid var(--line); border-radius:10px; padding:8px 0; font:12px/1.45 var(--mono); color:var(--fg2); box-shadow:0 6px 24px #0008; }
-  #lsp[hidden] { display:none; } #lsp label { display:flex; gap:6px; align-items:center; padding:3px 12px; cursor:pointer; } #lsp label input { margin:0; }
-  /* captions: what LISTEN heard, along the bottom of the scope */
-  #cc { position:absolute; left:50%; transform:translateX(-50%); bottom:44px; z-index:3; width:max-content; max-width:min(820px, calc(100% - 220px)); pointer-events:none;
-        display:flex; flex-direction:column; align-items:center; gap:4px; font:500 16px/1.35 var(--sans); letter-spacing:.01em; }
-  #cc[hidden] { display:none; } body.tlStrip #cc { bottom:90px; }
-  #cc div { background:#111; color:#f2f2f7; padding:5px 12px; border-radius:6px; border:1px solid #3a3a3c; text-align:center; box-shadow:0 2px 10px #000c; }
-  #cc div b { font:700 15px var(--mono); color:#000; background:#fff; padding:0 5px; border-radius:3px; margin:0 1px; }
-  #cc div.old { color:#aeaeb2; } #cc div.old b { background:#aeaeb2; } #cc div.live { color:#aeaeb2; font-style:italic; }
-  @media (max-width: 820px) { #cc { max-width:calc(100% - 16px); bottom:80px; font-size:14px; } #cc div b { font-size:13px; } }
-  #lsp .hd { padding:2px 12px 6px; color:var(--dim); white-space:normal; } #lsp .row { display:flex; gap:6px; align-items:center; padding:3px 12px; }
-  #lsp .row b { flex:1; color:var(--fg); font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #lsp select { flex:1; min-width:0; background:var(--alt); color:var(--fg); border:1px solid var(--line); border-radius:5px; padding:4px 6px; font:12px var(--mono); }
-  #lsp .st, #lsp .tip { padding:4px 12px 0; color:var(--dim); white-space:normal; } #lsp .last { padding:6px 12px 0; white-space:normal; } #lsp .last b { color:#fff; }
   /* ATC (header button): the airports with ATC open and their inbound flights */
   #atcBtn.on { color:#5ac8fa; }
   #atcp { position:absolute; right:8px; top:var(--top); z-index:4; width:min(360px, calc(100% - 16px)); max-height:calc(100% - var(--top) - 8px); overflow:auto; background:var(--bg);
@@ -287,7 +270,7 @@
     body { grid-template-columns:1fr; }
     header { padding:3px max(8px, env(safe-area-inset-right)) 10px max(8px, env(safe-area-inset-left)); }
     #q { width:120px; } #srvs button i { display:none; } #res { width:min(340px, 90vw); }
-    #status, #hmetar, #lsBtn { display:none; } #tlBtn span { display:none; } #tlbar .sp:not(.own) button:not(:nth-child(3n)), #tlbar .sp.own button:not(.on) { display:none; } #tlbar .ld, #tlbar .t i { display:none; }
+    #status, #hmetar { display:none; } #tlBtn span { display:none; } #tlbar .sp:not(.own) button:not(:nth-child(3n)), #tlbar .sp.own button:not(.on) { display:none; } #tlbar .ld, #tlbar .t i { display:none; }
     #side { position:fixed; right:0; top:var(--hh, 36px); bottom:0; width:min(330px, 50vw); z-index:3; background:rgba(28,28,30,.97); display:none;
             padding-right:env(safe-area-inset-right); }
     body.listOpen #side { display:flex; }
@@ -334,7 +317,6 @@
   <span id="srvs" title="Server"></span>
   <button id="lwBtn" hidden title="Close the LiveATC tab (a feed's player opened from it has its own window: close that there)"></button>
   <button id="radioBtn" hidden title="Stop the live audio"></button>
-  <button id="lsBtn" hidden class="ic" aria-label="Listen" title="Listen to LiveATC (or any radio) and turn the tag of the aircraft on the frequency white"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg></button>
   <button id="bdBtn" hidden class="ic" aria-label="Board" title="Departures and arrivals boards for the airports in view, and when each is busiest"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></g></svg></button>
   <button id="atcBtn" hidden title="Airports with ATC open and their inbound flights, and the Centers on duty">ATC</button>
   <button id="tlBtn" hidden title="Replays: play a recording back sped up"></button>
@@ -348,8 +330,6 @@
   <div id="gnote"></div>
   <div id="tlp" hidden></div>
   <div id="atcp" hidden></div>
-  <div id="lsp" hidden></div>
-  <div id="cc" hidden></div>
   <div id="tlbar" hidden></div>
   <div id="idle">Paused after a while without input.<br>Tap anywhere to resume.</div>
   <div class="flt" id="flt" title="Pick an airport, then show only its arrivals and/or departures. OTHERS: what the aircraft it leaves out look like">
@@ -1476,13 +1456,13 @@ function drawAircraft() {
   if (!S) return;
   const ak = asdeK(), gndCol = mixCol(COL.gnd, ASDE.gnd, ak);   // ASDE-X look: white on the grey
   const fOn = fltOn();   // ARR / DEP filter on: only its arrivals / departures are tagged, and always (any zoom, no declutter)
-  const pri = a => (a.id === sel || a.id === hover || (follow && follow.id === a.id) || a.emer || lsOn(a.cs) ? 4 : tagWas.has(a.id) ? 2 : 0) + (matches(a) ? 1 : 0);   // the filtered-out ones' short tags after the rest
+  const pri = a => (a.id === sel || a.id === hover || (follow && follow.id === a.id) || a.emer ? 4 : tagWas.has(a.id) ? 2 : 0) + (matches(a) ? 1 : 0);   // the filtered-out ones' short tags after the rest
   for (const a of S.aircraft.slice().sort((p, q) => pri(q) - pri(p))) {
-    if (a.ground && !L.ground && a.id !== sel && !(lsHeard.size && lsOn(a.cs))) continue;   // on the ground: only with GND on, selected or on the radio
+    if (a.ground && !L.ground && a.id !== sel) continue;   // on the ground: only with GND on or selected
     const [la, lo, trk] = pos(a), [px, py, z] = proj(la, lo);
     if (z < 0 || px < -TAG_EDGE_L * d || py < -80 || px > cv.width + 80 || py > cv.height + Math.max(80, TAG_EDGE_B * d)) continue;   // its tag may still be on the map
-    const isSel = sel === a.id, isHov = hover === a.id, emer = !!a.emer, talk = lsHeard.size > 0 && lsOn(a.cs);   // talk: on the radio (listen)
-    const out = !matches(a) && !isSel && !isHov && !emer && !talk;   // filtered out: a grey dot and a short tag (altitude and wake category),
+    const isSel = sel === a.id, isHov = hover === a.id, emer = !!a.emer;
+    const out = !matches(a) && !isSel && !isHov && !emer;   // filtered out: a grey dot and a short tag (altitude and wake category),
     const om = out ? othOf(!fltOk(a), !altOk(a.alt, a.ground)) : '';   // how: OTHERS (ARR / DEP) and the altitude filter's own setting
     if (om === 'hide') continue;                             // hidden: not drawn at all
     drawn.push({ a, px, py });
@@ -1505,15 +1485,15 @@ function drawAircraft() {
       continue;
     }
     const keep = fOn && L.tags && matches(a) && (flowOf(a) === 'arr' || flowOf(a) === 'dep');      // one the ARR / DEP filter picked: tagged whatever the zoom
-    const blend = far && worldShown() && !isSel && !isHov && !emer && !keep && !talk;   // zoomed out with the worldwide dots: look like them
+    const blend = far && worldShown() && !isSel && !isHov && !emer && !keep;   // zoomed out with the worldwide dots: look like them
     const cst = coasting(a);                                  // a coast track: a hollow ring and a dim tag with CST
     if (!out && cst) { ctx.strokeStyle = emer ? COL.alert : isSel ? COL.sel : COL.dbDim; ctx.lineWidth = 1.2 * d;
       ctx.beginPath(); ctx.arc(px, py, (far ? 2 : 3) * d, 0, 7); ctx.stroke(); }
     else if (!out) {                          // (TAGS on one filtered out: its grey dot is drawn, the data block follows in dim green)
-    ctx.fillStyle = emer ? COL.alert : talk ? COL.sel : a.ps && !blend ? (isSel ? COL.sel : a.ps[1]) : a.ground ? gndCol : isSel ? COL.sel : blend ? COL.dbDim : far ? COL.db : '#d0d0d0';
+    ctx.fillStyle = emer ? COL.alert : a.ps && !blend ? (isSel ? COL.sel : a.ps[1]) : a.ground ? gndCol : isSel ? COL.sel : blend ? COL.dbDim : far ? COL.db : '#d0d0d0';
     if (ak > .5 && !far && !(a.ps && !blend)) {          // ASDE-X look: an airplane pointing along its track, white (cargo orange); a car a purple diamond
       const car = isCar(a);
-      if (!emer && !talk && !isSel && !blend) ctx.fillStyle = car ? ASDE.car : ASDE_CARGO.test(a.cs || '') ? ASDE.cargo : ASDE.gnd;
+      if (!emer && !isSel && !blend) ctx.fillStyle = car ? ASDE.car : ASDE_CARGO.test(a.cs || '') ? ASDE.cargo : ASDE.gnd;
       ctx.save(); ctx.translate(px, py); ctx.rotate((trk || 0) * D2R); ctx.scale(d * (isSel || isHov ? 1.2 : 1), d * (isSel || isHov ? 1.2 : 1));
       ctx.fill(car ? CAR : PLANE); ctx.restore();
     } else if (a.ps && !blend && !far) {        // a.ps [letter, colour]: the STARS position symbol (the controlling position) instead of the dot
@@ -1521,14 +1501,14 @@ function drawAircraft() {
       ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     } else { ctx.beginPath(); ctx.arc(px, py, (a.ground && !isSel && !isHov ? (far ? 1 : view.half > 6 ? 1.5 : 2.4) : blend ? 1.3 : far ? 1.6 : 2.4) * d, 0, 7); ctx.fill(); }
     }
-    if ((far || !L.tags) && !isSel && !isHov && !emer && !keep && !talk) continue;
-    if (a.ground && view.half > 1.5 && !isSel && !isHov && !emer && !talk) continue;
-    if (a.ground && !L.aprontags && !isSel && !isHov && !emer && !talk && onApron(la, lo)) continue;   // parked or pushing back: no tag
+    if ((far || !L.tags) && !isSel && !isHov && !emer && !keep) continue;
+    if (a.ground && view.half > 1.5 && !isSel && !isHov && !emer) continue;
+    if (a.ground && !L.aprontags && !isSel && !isHov && !emer && onApron(la, lo)) continue;   // parked or pushing back: no tag
     // data block: callsign, then altitude (hundreds of feet) with a climb/descent arrow and ground speed (tens of knots)
-    const col = isSel || talk ? COL.sel : out || cst ? COL.dbDim : COL.db;   // an emergency's tag looks like any other, its label red after the callsign
+    const col = isSel ? COL.sel : out || cst ? COL.dbDim : COL.db;   // an emergency's tag looks like any other, its label red after the callsign
     const lx = px + 10*d, ly = py - 12*d, bx = lx + 3*d, fs = TAG(a.ground ? 10 : 11), lh = (fs + 2) * d;
     const l3 = !a.ground && a.l3 ? a.l3 : '';                // a.l3: the site's third line (sim replays: assigned heading and altitude)
-    if (!tagFits(px - 3*d, ly - 2*d - fs * d, bx + Math.max(a.cs.length, 7) * .62 * fs * d, Math.max(py + 3*d, ly - 2*d + (l3 ? 2 : 1) * lh + 3*d), isSel || isHov || emer || keep || talk || (out ? 2 : 0))) continue;
+    if (!tagFits(px - 3*d, ly - 2*d - fs * d, bx + Math.max(a.cs.length, 7) * .62 * fs * d, Math.max(py + 3*d, ly - 2*d + (l3 ? 2 : 1) * lh + 3*d), isSel || isHov || emer || keep || (out ? 2 : 0))) continue;
     tagNow.add(a.id);
     ctx.strokeStyle = col; ctx.lineWidth = d; ctx.beginPath(); ctx.moveTo(px + 4*d, py - 4*d); ctx.lineTo(lx, ly); ctx.stroke();
     ctx.font = FONT(fs); ctx.fillStyle = col;
@@ -3554,347 +3534,6 @@ function fhDraw() {                              // the replayed flight's whole 
   for (const p of [P[0], P[P.length - 1]]) { const [x, y, z] = proj(p[1], p[2]); if (z < 0) continue; ctx.fillStyle = '#ff9f0a'; ctx.fillRect(x - 2 * dpr(), y - 2 * dpr(), 4 * dpr(), 4 * dpr()); }
 }
 
-// ------------------------------------------------------------------ listen (SITE feature 'listen'): white tags for the aircraft on the radio
-// The page hears LiveATC through an audio input (any browser, Safari too: the mic hearing the speakers, or a loopback
-// device such as BlackHole carrying the Mac's sound) or, in Chrome / Edge, a tab shared with its audio.
-// Nothing leaves the browser. The audio is cut into transmissions at the pauses, and Whisper small.en fine-tuned on real
-// ATC radio (TU Delft's, ATCO2; transformers.js in a worker, WebGPU where there is one) writes each one down, a partial one every second and a half while it goes on. An aircraft
-// whose callsign is in it gets a white tag for LS_HOLD_S after its last mention.
-const LS_ASR = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js', LS_MODEL = 'Japb62/whisper-atc-small-onnx', LS_REV = 'ad565af9243aa0761a187515d8cfaccbd4082c49';
-const LS_HOLD_S = 6;
-const LS_WORKER = `import { pipeline } from '${LS_ASR}';
-let asr = null;
-const ready = (async () => {
-  const gpu = !!(navigator.gpu && await navigator.gpu.requestAdapter().catch(() => null));
-  const opt = gpu ? { device:'webgpu', dtype:{ encoder_model:'fp16', decoder_model_merged:'fp16' } } : { device:'wasm', dtype:'q8' };
-  asr = await pipeline('automatic-speech-recognition', '${LS_MODEL}', { ...opt, revision:'${LS_REV}', progress_callback: p => p.status === 'progress' && postMessage({ progress: [p.file, p.loaded, p.total] }) });
-  await asr(new Float32Array(16000));      // the first run compiles the model: done now, not on the first transmission
-  postMessage({ ready: gpu ? 'WebGPU' : 'CPU' });
-})().catch(e => postMessage({ error: String(e && e.message || e) }));
-onmessage = async ({ data }) => {   // what it writes is capped at 96 tokens: on noise it can loop
-  await ready; if (!asr) return;
-  try { const r = await asr(data.audio, { max_new_tokens: 96 }); postMessage({ id: data.id, text: (r.text || '').trim() }); }
-  catch (e) { postMessage({ id: data.id, text: '', error: String(e && e.message || e) }); }
-};`;
-let lsCCOn = (() => { try { return localStorage.getItem(KEY + '-listen-cc') !== '0'; } catch (e) { return true; } })();
-let lsCC = [], lsCCLive = null;            // captions: the last transmissions [{parts, t}], and the one still being heard
-const LS_CC_S = 20;
-function lsCCRender() {
-  const box = $('cc'), now = performance.now();
-  lsCC = lsCC.filter(c => now - c.t < LS_CC_S * 1000).slice(-2);
-  const line = (p, cls) => `<div class="${cls}">${p.map(([t, b]) => b ? `<b>${esc(t)}</b>` : esc(t)).join(' ')}</div>`;
-  const rows = lsCC.map((c, i) => line(c.parts, i < lsCC.length - 1 || lsCCLive ? 'old' : '')).concat(lsCCLive ? [line(lsCCLive, 'live')] : []);
-  box.hidden = !LS || !lsCCOn || !rows.length;
-  const h = rows.join(''); if (box.innerHTML !== h) box.innerHTML = h;
-}
-setInterval(() => LS && lsCCRender(), 1000);
-const lsHeard = new Map();                 // cs -> when its tag stops being white (performance.now() ms)
-const lsOn = cs => (lsHeard.get(cs) || 0) > performance.now();
-let LS = null;                             // the running listener: {stream, ctx, worker, ...}
-let lsMsg = '', lsLast = null;             // the panel's status line; the last transmission {text, cs}
-const lsSafari = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
-const lsTabOk = !lsSafari && !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/android|iphone|ipad/i.test(navigator.userAgent);
-let lsDev = (() => { try { return localStorage.getItem(KEY + '-listen-dev') || ''; } catch (e) { return ''; } })();
-let lsDevs = [];
-async function lsDevices() {
-  try { lsDevs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications'); } catch (e) { lsDevs = []; }
-}
-// a loopback input (BlackHole, Loopback, Soundflower) carries the Mac's own sound, clean: picked when the input is left on Default
-const lsLoop = () => lsDevs.find(d => /blackhole|loopback|soundflower/i.test(d.label));
-function lsRender() {
-  const b = $('lsBtn'); b.classList.toggle('on', !!LS); b.classList.toggle('hear', !!(LS && LS.speech));
-  const p = $('lsp'); if (p.hidden) return;
-  const opts = `<option value="">Default input${lsLoop() ? ' (' + lsLoop().label + ')' : ''}</option>` + lsDevs.map(d => `<option value="${esc(d.deviceId)}"${d.deviceId === lsDev ? ' selected' : ''}>${esc(d.label || 'Input ' + d.deviceId.slice(0, 6))}</option>`).join('');
-  p.innerHTML = `<div class="hd">Tags turn white while their aircraft is on the radio. Play LiveATC, then let the page hear it. The audio stays on this computer.</div>` +
-    (LS ? `<div class="row"><b>${esc(LS.label)}</b><button data-ls="stop">Stop</button></div>`
-        : `<div class="row"><select id="lsDev" title="The microphone, hearing LiveATC from the speakers, or a loopback device (BlackHole) carrying the Mac's sound">${opts}</select><button data-ls="mic">Listen</button></div>` +
-          (lsTabOk ? `<div class="row"><button data-ls="tab" title="Pick LiveATC's tab and tick “Share tab audio”">Share a tab's audio…</button></div>` : '')) +
-    `<label><input type="checkbox" id="lsCC"${lsCCOn ? ' checked' : ''}> Captions along the bottom</label>` +
-    `<div class="st">${esc(lsMsg)}</div>` +
-    (lsLast ? `<div class="last"><b>${esc(lsLast.cs.join(' ') || '—')}</b> ${esc(lsLast.text)}</div>` : '') +
-    (lsSafari && !LS ? `<div class="tip">Safari can't hear another tab. For a clean feed, not the microphone: install BlackHole (brew install --cask blackhole-2ch), then make a Multi-Output Device of your speakers and BlackHole in Audio MIDI Setup and switch the Mac's sound to it (livescope's tools/listen-setup.swift does both steps). BlackHole is then picked here by itself.</div>` : '');
-}
-$('lsBtn').onclick = async () => {
-  const p = $('lsp'); p.hidden = !p.hidden; if (p.hidden) return;
-  await lsDevices(); lsRender();
-};
-$('lsp').onclick = e => {
-  const k = e.target.dataset && e.target.dataset.ls; if (!k) return;
-  if (k === 'stop') return lsStop();
-  if (k === 'mic') { lsDev = $('lsDev').value; try { localStorage.setItem(KEY + '-listen-dev', lsDev); } catch (er) {} }
-  lsStart(k);
-};
-$('lsp').onchange = e => { if (e.target.id === 'lsCC') { lsCCOn = e.target.checked; try { localStorage.setItem(KEY + '-listen-cc', lsCCOn ? '1' : '0'); } catch (er) {} lsCCRender(); return; } if (e.target.id === 'lsDev') { lsDev = e.target.value; try { localStorage.setItem(KEY + '-listen-dev', lsDev); } catch (er) {} } };
-function lsStop(msg) {
-  if (LS) { try { LS.stream.getTracks().forEach(t => t.stop()); } catch (e) {} try { LS.ctx.close(); } catch (e) {} }
-  LS = null; lsMsg = msg || ''; lsCC = []; lsCCLive = null; lsCCRender(); lsRender();
-}
-let lsWorker = null, lsReady = '', lsProg = new Map();
-function lsWorkerUp() {                    // one worker for the page: the model loads once, and stays loaded after Stop
-  if (lsWorker) return lsWorker;
-  lsWorker = new Worker(URL.createObjectURL(new Blob([LS_WORKER], { type: 'text/javascript' })), { type: 'module' });
-  lsWorker.onmessage = ({ data }) => {
-    if (data.progress) {
-      const [f, a, t] = data.progress; lsProg.set(f, [a, t]);
-      let A = 0, T = 0; for (const [x, y] of lsProg.values()) { A += x; T += y || 0; }
-      if (!lsReady) { lsMsg = `loading the speech model… ${T ? Math.round(A / T * 100) : 0}% of ${Math.round(T / 1e6)} MB (once; it's kept for next time)`; lsRender(); }
-    } else if (data.ready) { lsReady = data.ready; lsMsg = LS ? `listening (speech model on ${lsReady})` : ''; lsRender(); }
-    else if (data.error && data.id == null) { lsWorker = null; lsStop('the speech model failed to load: ' + data.error); }
-    else if (data.id != null) lsDone(data);
-  };
-  lsWorker.onerror = e => { lsWorker = null; lsStop('the speech model failed to load' + (e.message ? ': ' + e.message : '')); };
-  return lsWorker;
-}
-async function lsStart(src) {
-  if (LS) lsStop();
-  const AC = window.AudioContext || window.webkitAudioContext;
-  const ctx = new AC();                    // made in the click, so Safari lets it run
-  const raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-  let stream, label;
-  try {
-    if (src === 'tab') {
-      stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: raw, selfBrowserSurface: 'exclude', systemAudio: 'include', preferCurrentTab: false });
-      if (!stream.getAudioTracks().length) { stream.getTracks().forEach(t => t.stop()); ctx.close(); lsMsg = 'no sound in that share: pick the tab again and tick “Share tab audio”'; return lsRender(); }
-      stream.getVideoTracks().forEach(t => t.enabled = false);
-      label = 'a shared tab';
-    } else {
-      const ask = id => navigator.mediaDevices.getUserMedia({ audio: { ...raw, ...(id ? { deviceId: { exact: id } } : {}) } });
-      stream = await ask(lsDev).catch(e => { if (lsDev && e && e.name === 'OverconstrainedError') { lsDev = ''; return ask(''); } throw e; });   // that input gone (Safari renames them)
-      label = stream.getAudioTracks()[0].label || 'microphone';
-      await lsDevices();                   // the inputs' names, now that the page may see them
-      const loop = !lsDev && lsLoop();
-      if (loop && stream.getAudioTracks()[0].label !== loop.label) {
-        stream.getTracks().forEach(t => t.stop()); stream = await ask(loop.deviceId); label = loop.label;
-        lsDev = loop.deviceId; try { localStorage.setItem(KEY + '-listen-dev', lsDev); } catch (e) {}
-      }
-    }
-  } catch (e) { ctx.close(); lsMsg = e && e.name === 'NotAllowedError' ? 'not allowed: the browser was told no' : 'no audio: ' + (e && e.message || e); return lsRender(); }
-  stream.getAudioTracks()[0].onended = () => LS && LS.stream === stream && lsStop('the audio ended');
-  if (ctx.state === 'suspended') ctx.resume();
-  const node = ctx.createScriptProcessor(4096, 1, 1), mute = ctx.createGain(); mute.gain.value = 0;
-  ctx.createMediaStreamSource(stream).connect(node); node.connect(mute); mute.connect(ctx.destination);
-  LS = { stream, ctx, label, step: ctx.sampleRate / 16000, acc: 0, n: 0, pos: 0, frame: [], floor: null, speech: false, quiet: 0,
-         pre: [], seg: [], segN: 0, partT: 0, id: 0, busy: false, queue: [] };
-  node.onaudioprocess = e => LS && LS.ctx === ctx && lsAudio(e.inputBuffer.getChannelData(0));
-  lsMsg = lsReady ? `listening (speech model on ${lsReady})` : 'loading the speech model…';
-  lsWorkerUp(); lsRender();
-}
-// 16 kHz in 30 ms frames; a frame is speech when it is well over the noise floor (followed down fast, up slowly between
-// transmissions). A transmission ends after LS_GAP of quiet, or at LS_MAX; it keeps 300 ms from before it started.
-const LS_FR = 480, LS_GAP = 12, LS_MIN = 15, LS_MAX = 600;      // in frames: 0.36 s (LiveATC leaves little between a call and its readback), 0.45 s, 18 s
-function lsAudio(x) {
-  const s = LS;
-  for (let i = 0; i < x.length; i++) {     // to 16 kHz, averaging the samples that make each one
-    s.acc += x[i]; s.n++;
-    if (++s.pos >= s.step) { s.frame.push(s.acc / s.n); s.acc = 0; s.n = 0; s.pos -= s.step; if (s.frame.length === LS_FR) { lsFrame(Float32Array.from(s.frame)); s.frame = []; } }
-  }
-}
-function lsFrame(f) {
-  const s = LS;
-  let e = 0; for (const v of f) e += v * v; const rms = Math.sqrt(e / f.length);
-  if (s.floor == null) s.floor = rms;
-  const loud = rms > Math.max(s.floor * 3, 0.004);
-  if (!s.speech) {
-    s.floor += (rms - s.floor) * (rms < s.floor ? 0.2 : 0.01);
-    s.pre.push(f); if (s.pre.length > 10) s.pre.shift();
-    if (loud) { s.speech = true; s.seg = s.pre.slice(); s.pre = []; s.quiet = 0; s.segN = 0; s.partT = performance.now(); s.cs = new Set(); lsRender(); }
-    return;
-  }
-  s.seg.push(f); s.segN++;
-  s.quiet = rms > Math.max(s.floor * 2, 0.003) ? 0 : s.quiet + 1;
-  if (s.quiet >= LS_GAP || s.seg.length >= LS_MAX) {
-    s.speech = false; lsRender();
-    if (s.segN >= LS_MIN) lsSend(s.seg, true, s.cs);
-    s.seg = []; return;
-  }
-  if (performance.now() - s.partT > 1500 && !s.busy && lsReady !== 'CPU') { s.partT = performance.now(); lsSend(s.seg, false, s.cs); }   // a partial one: the tag goes white before the transmission ends (not on the CPU: too slow for both)
-}
-function lsSend(frames, final, cs) {
-  const s = LS, n = frames.reduce((a, f) => a + f.length, 0), audio = new Float32Array(n);
-  let o = 0; for (const f of frames) { audio.set(f, o); o += f.length; }
-  const job = { id: ++s.id, audio, final, cs };
-  if (s.busy) { if (final) { s.queue = s.queue.filter(j => j.final).slice(-3); s.queue.push(job); } return; }
-  s.busy = true; lsWorkerUp().postMessage({ id: job.id, audio }, [audio.buffer]); s.job = job;
-}
-function lsDone(r) {
-  const s = LS; if (!s || !s.job || s.job.id !== r.id) return;
-  const job = s.job; s.busy = false; s.job = null;
-  const text = r.text || '', all = new Set();
-  for (const sc of scopes) for (const x of sc.drawn || []) all.add(x.a.cs);
-  // the aircraft in view first; then every one the feed has (off screen, filtered out, taxiing with GND off)
-  const hit = !text ? [] : lsMatch(text, [...all].filter(Boolean)).concat();
-  if (text && !hit.length && S) hit.push(...lsMatch(text, S.aircraft.map(a => a.cs).filter(Boolean)));
-  const until = performance.now() + LS_HOLD_S * 1000 + (job.final ? 0 : 3000);
-  for (const cs of hit) { lsHeard.set(cs, until); job.cs.add(cs); }
-  const real = text && !/^\[.*\]$|^\(.*\)$/.test(text);   // not Whisper's [BLANK_AUDIO] and the like
-  if (job.final) { if (real) { lsLast = { text, cs: [...job.cs] }; lsCC.push({ parts: lsFormat(text, [...job.cs]), t: performance.now() }); } if (lsCCLive && job.id >= (s.liveId || 0)) lsCCLive = null; lsRender(); }
-  else if (real && LS.speech) { lsCCLive = lsFormat(text, [...job.cs]); s.liveId = job.id; }
-  lsCCRender();
-  const next = s.queue.shift();
-  if (next) { s.busy = true; s.job = next; lsWorkerUp().postMessage({ id: next.id, audio: next.audio }, [next.audio.buffer]); }
-}
-// which aircraft a transmission is from or to: the words Whisper wrote down are turned into spoken callsigns (airline
-// telephony + number, "november" + letters and digits, a bare group like "three alpha bravo") and matched against the
-// callsigns on the scope. Exact matches win; else a near one (a digit off, a GA callsign shortened to its last three),
-// and only if no other aircraft matches as well.
-const LS_TEL = Object.fromEntries(Object.entries({
-  AAL:'american', DAL:'delta', UAL:'united', SWA:'southwest', JBU:'jetblue', ASA:'alaska', NKS:'spirit wings', FFT:'frontier flight',
-  HAL:'hawaiian', SKW:'skywest', RPA:'brickyard', ENY:'envoy', EDV:'endeavor', JIA:'blue streak', PDT:'piedmont', GJS:'lindbergh',
-  AWI:'wisconsin', CPZ:'compass', QXE:'horizon', SCX:'sun country', AAY:'allegiant', MXY:'moxy', UCA:'commutair', ASH:'air shuttle',
-  FDX:'fedex', UPS:'ups', GTI:'giant', ABX:'abex', ATN:'air transport', CKS:'connie', PAC:'polar', AJT:'amerijet', SOO:'southern air',
-  WGN:'western global', CLX:'cargolux', GEC:'lufthansa cargo', BOX:'german cargo', AMF:'ameriflight', CFS:'empire', MTN:'mountain',
-  EJA:'execjet', LXJ:'flexjet', EJM:'jet speed', RCH:'reach', SAM:'sam', CNS:'cobra', KAL:'korean air', AAR:'asiana', JAL:'japan air',
-  ANA:'all nippon', CPA:'cathay', CCA:'air china', CES:'china eastern', CSN:'china southern', SIA:'singapore', QFA:'qantas',
-  ANZ:'new zealand', ACA:'air canada', JZA:'jazz', WJA:'westjet', ROU:'rouge', TSC:'air transat', POE:'porter', BAW:'speedbird',
-  VIR:'virgin', EZY:'easy', RYR:'ryanair', DLH:'lufthansa', AFR:'air france', KLM:'klm', IBE:'iberia', ITY:'itarrow', SWR:'swiss',
-  AUA:'austrian', SAS:'scandinavian', FIN:'finnair', ICE:'iceair', EIN:'shamrock', TAP:'air portugal', THY:'turkish', UAE:'emirates',
-  QTR:'qatari', ETD:'etihad', SVA:'saudia', ELY:'el al', AMX:'aeromexico', VOI:'volaris', VIV:'aerobus', CMP:'copa', AVA:'avianca',
-  LAN:'lan', TAM:'tam', AZU:'azul', ARG:'argentina', AIC:'air india', PAL:'philippine', EVA:'eva', CAL:'dynasty', THA:'thai',
-  MAS:'malaysian', GIA:'indonesia', HVN:'vietnam airlines', ETH:'ethiopian', MSR:'egyptair', RAM:'royal air maroc', SAA:'springbok',
-  KQA:'kenya', WZZ:'wizz air', NAX:'nor shuttle', VLG:'vueling', EWG:'eurowings', BEL:'beeline', LOT:'pollot', AEE:'aegean',
-  BTI:'air baltic', CJT:'cargojet', FLE:'flair', SWG:'sunwing', NOK:'nok air', TVF:'france soleil', EXS:'channex', TOM:'tomjet',
-}).map(([k, v]) => [v.replace(/ /g, ''), k]));
-LS_TEL.fedexpress = 'FDX';
-const LS_NUM = { zero:0, oh:0, one:1, two:2, to:null, too:null, three:3, tree:3, four:4, for:null, fower:4, five:5, fife:5, six:6, seven:7, eight:8, nine:9, niner:9 };
-const LS_TEEN = { ten:10, eleven:11, twelve:12, thirteen:13, fourteen:14, fifteen:15, sixteen:16, seventeen:17, eighteen:18, nineteen:19 };
-const LS_TENS = { twenty:2, thirty:3, forty:4, fourty:4, fifty:5, sixty:6, seventy:7, eighty:8, ninety:9 };
-const LS_NATO = { alpha:'A', alfa:'A', bravo:'B', charlie:'C', delta:'D', echo:'E', foxtrot:'F', fox:'F', golf:'G', hotel:'H', india:'I',
-  juliet:'J', juliett:'J', kilo:'K', lima:'L', mike:'M', november:'N', oscar:'O', papa:'P', quebec:'Q', romeo:'R', sierra:'S', tango:'T',
-  uniform:'U', victor:'V', whiskey:'W', whisky:'W', xray:'X', yankee:'Y', zulu:'Z' };
-function lsSpoken(text) {                // -> [{tel, n, g}]: each group of letters/digits, with the airline (or 'november') said before it
-  const w = String(text).toLowerCase().replace(/(\d)[,.](?=\d)/g, '$1').replace(/x-ray/g, 'xray').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean);
-  const tok = [];                          // {v: digits / a letter / an alphanumeric, tel: an airline code, word}
-  const unit = s => s in LS_NUM && LS_NUM[s] != null && LS_NUM[s] > 0 ? LS_NUM[s] : null;
-  for (let i = 0; i < w.length; i++) {
-    const s = w[i];
-    let tel = null, k = 0;                 // the longest airline name starting here, up to three words ("air canada", "jet blue", "south west")
-    for (let n = 3; n >= 1 && !tel; n--) if (i + n <= w.length) { const c = LS_TEL[w.slice(i, i + n).join('')]; if (c) { tel = c; k = n; } }
-    const next = w[i + k];
-    if (tel && next && (/^\d/.test(next) || next in LS_NUM && LS_NUM[next] != null || next in LS_TEEN || next in LS_TENS)) { tok.push({ tel }); i += k - 1; continue; }
-    if (s in LS_NUM && LS_NUM[s] != null) tok.push({ v: String(LS_NUM[s]) });
-    else if (s in LS_TEEN) tok.push({ v: String(LS_TEEN[s]) });
-    else if (s in LS_TENS) { const u = unit(w[i + 1]); tok.push({ v: String(LS_TENS[s] * 10 + (u || 0)) }); if (u) i++; }
-    else if (s === 'hundred' && tok.length && tok[tok.length - 1].v && /^\d$/.test(tok[tok.length - 1].v)) tok[tok.length - 1].v += '00';
-    else if (s in LS_NATO) tok.push({ v: LS_NATO[s], nato: true, word: s });
-    else if (/^\d+[a-z]{0,3}$/.test(s) || /^[a-z]\d+[a-z]{0,3}$/.test(s) && s.length >= 3) tok.push({ v: s.toUpperCase() });
-    else tok.push({ word: s });
-  }
-  const out = [];
-  for (let i = 0; i < tok.length; i++) {
-    if (!tok[i].v) continue;
-    const before = tok[i - 1] || {};
-    let j = i, g = '';
-    while (j < tok.length && tok[j].v) g += tok[j++].v;
-    const nov = tok[i].word === 'november' && g.length > 1;   // "november one two three ..." (the N itself is in g)
-    out.push({ tel: before.tel || null, n: nov, g: nov ? g.slice(1) : g, raw: g });
-    // a NATO letter that started it may be an airline-free group's first character, or not part of it at all ("delta 12" without telephony)
-    if (tok[i].nato && !nov && g.length > 1) out.push({ tel: before.tel || null, n: false, g: g.slice(1), raw: g.slice(1) });
-    // a number said right before a callsign runs into it ("heading one zero zero, Oscar Kilo Delta Sierra India"): its parts too, split where digits meet letters
-    if (!nov) for (let k = 1; k < g.length; k++) if (/\d/.test(g[k - 1]) !== /\d/.test(g[k])) {
-      out.push({ tel: before.tel || null, n: false, g: g.slice(0, k), raw: g.slice(0, k) }, { tel: null, n: false, g: g.slice(k), raw: g.slice(k) });
-    }
-    i = j - 1;
-  }
-  return out;
-}
-function lsLev1(a, b) {                   // whether a and b are at most one edit apart
-  if (a === b) return true;
-  if (Math.abs(a.length - b.length) > 1) return false;
-  let i = 0; while (i < a.length && a[i] === b[i]) i++;
-  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i);
-}
-function lsScore(cs, sp) {                // how well one spoken group fits callsign cs (0: not at all, 3: exactly)
-  const m = cs.match(/^([A-Z]{3})(\d[0-9A-Z]*)$/);
-  if (m) {                                 // an airline's: code + flight number
-    if (sp.tel === m[1]) return sp.g === m[2] ? 3 : m[2].length >= 2 && lsLev1(sp.g, m[2]) ? 2
-      : m[2].length >= 2 && sp.g.startsWith(m[2]) ? 2 + m[2].length / 10 : 0;    // numbers said after it ran on: the longest such wins
-    return !sp.tel && sp.g === m[2] && m[2].length >= 3 ? 1 : 0;    // the airline's name missed, the number heard
-  }
-  if (sp.tel) return 0;
-  const g = sp.n ? 'N' + sp.g : sp.raw;    // a registration: N123AB, C-GABC sent as CGABC, ...
-  if (g === cs || cs[0] === 'N' && sp.g === cs.slice(1)) return 3;
-  if (sp.g.length >= 3 && /[A-Z]/.test(sp.g) && cs.endsWith(sp.g)) return 2;      // shortened: "three alpha bravo"
-  return 0;
-}
-function lsMatch(text, css) {             // -> the callsigns among css the transmission is about
-  const sp = lsSpoken(text);
-  const best = new Map();
-  for (const cs of new Set(css)) { let b = 0; for (const s of sp) b = Math.max(b, lsScore(cs, s)); if (b) best.set(cs, b); }
-  const top = Math.max(0, ...best.values());
-  const hits = [...best].filter(([, v]) => v === top).map(([cs]) => cs);
-  return top === 3 ? hits : hits.length === 1 ? hits : [];
-}
-
-// a transmission in ATC shorthand for the captions: callsigns as the scope writes them (DAL1234, N123AB), numbers as
-// digits, RWY 22L, FL350, HDG 270, 121.0. -> [[text, bold], ...]: bold = a callsign that was matched
-function lsFormat(text, hits) {
-  const w = String(text).replace(/x-ray/gi, 'xray').replace(/(\d),(?=\d{3}\b)/g, '$1').split(/\s+/).map(r => ({ r: r.replace(/[,;:!?]+$|\.$/g, ''), k: r.toLowerCase().replace(/[^a-z0-9.]/g, '').replace(/\.$/, '') })).filter(x => x.k);
-  const isNum = (i, first) => { const k = w[i] && w[i].k; if (!k) return false;
-    if (k === 'oh' || k === 'zero') return !first || isNum(i + 1, false);
-    return (k in LS_NUM && LS_NUM[k] != null) || k in LS_TEEN || k in LS_TENS || /^\d+(\.\d+)?$/.test(k); };
-  const num = i => {                       // the number said from i on -> [digits, next i]
-    let cur = '', total = 0, big = false;
-    while (i < w.length) {
-      const k = w[i].k;
-      if (k in LS_NUM && LS_NUM[k] != null && isNum(i, !cur)) cur += LS_NUM[k];
-      else if (k in LS_TEEN) cur += LS_TEEN[k];
-      else if (k in LS_TENS) { const u = w[i + 1] && LS_NUM[w[i + 1].k]; cur += LS_TENS[k] + (u > 0 ? String(u) : '0'); if (u > 0) i++; }
-      else if (/^\d+(\.\d+)?$/.test(k)) cur += k;
-      else if ((k === 'thousand' || k === 'hundred') && cur) { total += +cur * (k === 'thousand' ? 1000 : 100); cur = ''; big = true; }
-      else if ((k === 'point' || k === 'decimal') && cur && isNum(i + 1, false) && !cur.includes('.')) cur += '.';
-      else break;
-      i++;
-    }
-    return [big ? String(total + (cur ? +cur : 0)) : cur, i];
-  };
-  const one = i => {                       // one number word (or two: "twenty four") -> [digits, next i]
-    const k = w[i].k;
-    if (k in LS_NUM && LS_NUM[k] != null) return [String(LS_NUM[k]), i + 1];
-    if (k in LS_TEEN) return [String(LS_TEEN[k]), i + 1];
-    if (k in LS_TENS) { const u = w[i + 1] && LS_NUM[w[i + 1].k]; return u > 0 ? [LS_TENS[k] + '' + u, i + 2] : [LS_TENS[k] + '0', i + 1]; }
-    if (/^\d+$/.test(k)) return [k, i + 1];
-    return null;
-  };
-  // a callsign's letters and digits from i on, no longer than a callsign is (an airline's: 4 digits and 2 letters), so the
-  // numbers said after it stay numbers. The longest one that is an aircraft heard wins, else the longest.
-  const group = (i, maxD, maxL, anyOrder, is = hit) => {
-    let g = '', d = 0, l = 0; const ok = [];
-    while (i < w.length) {
-      const k = w[i].k;
-      if (k === 'hundred' && /\d$/.test(g) && d + 2 <= maxD) { g += '00'; d += 2; i++; }
-      else if (isNum(i, !g) && (anyOrder || !l)) { const r = one(i); if (!r || d + r[0].length > maxD) break; g += r[0]; d += r[0].length; i = r[1]; }
-      else if (k in LS_NATO && l < maxL) { g += LS_NATO[k]; l++; i++; }
-      else break;
-      ok.push([g, i]);
-    }
-    return ok.reverse().find(([s]) => is(s)) || ok[0] || [g, i];
-  };
-  const out = [], put = (s, b) => out.push([s, !!b]);
-  const hit = s => hits.find(cs => cs === s || cs === 'N' + s || s.length >= 3 && /[A-Z]/.test(s) && cs.endsWith(s));
-  for (let i = 0; i < w.length;) {
-    const k = w[i].k;
-    let tel = null, n = 0;
-    for (let m = 3; m >= 1 && !tel; m--) if (i + m <= w.length) { const c = LS_TEL[w.slice(i, i + m).map(x => x.k).join('')]; if (c && isNum(i + m, true)) { tel = c; n = m; } }
-    if (tel) { const [g, j] = group(i + n, 4, 2, false, s => hits.includes(tel + s)); put(tel + g, hits.includes(tel + g)); i = j; continue; }
-    if (k === 'november' && (isNum(i + 1, true) || w[i + 1] && w[i + 1].k in LS_NATO)) { const [g, j] = group(i + 1, 5, 2, true); { const h = hit('N' + g); put(h || 'N' + g, h); } i = j; continue; }
-    if (k === 'runway' && isNum(i + 1, true)) {
-      let [d, j] = num(i + 1); const s = w[j] && { left: 'L', right: 'R', center: 'C', centre: 'C' }[w[j].k];
-      put('RWY ' + d + (s || '')); i = j + (s ? 1 : 0); continue;
-    }
-    if (k === 'flight' && w[i + 1] && w[i + 1].k === 'level' && isNum(i + 2, true)) { const [d, j] = num(i + 2); put('FL' + d); i = j; continue; }
-    if (k === 'heading' && isNum(i + 1, true)) { const [d, j] = num(i + 1); put('HDG ' + d); i = j; continue; }
-    if (k in LS_NATO && (w[i + 1] && (w[i + 1].k in LS_NATO || isNum(i + 1, false)))) { const [g, j] = group(i, 5, 5, true); const h = hit(g); put(h || g, h); i = j; continue; }   // spelled out: OKPRM, 3AB
-    if (k in LS_NATO && w[i - 1] && /^(information|taxiway|via|atis|on|and)$/.test(w[i - 1].k)) { put(LS_NATO[k]); i++; continue; }
-    if (isNum(i, true)) { const [d, j] = num(i); let g = d, m = j;     // digits then letters: a shortened GA callsign
-      while (w[m] && w[m].k in LS_NATO) g += LS_NATO[w[m++].k];
-      const h = m > j && hit(g); if (h) { put(h, true); i = m; } else { const h2 = hit(d); put(h2 || d, h2); i = j; } continue; }
-    put(w[i].r); i++;
-  }
-  const o = [];                            // neighbours that aren't callsigns joined into one run
-  for (const [s, b] of out) if (o.length && !b && !o[o.length - 1][1]) o[o.length - 1][0] += ' ' + s; else o.push([s, b]);
-  return o;
-}
-
 // ------------------------------------------------------------------ the airport's board (feature 'board'): its departures and
 // arrivals, and its traffic by the hour for the next 12 h (when it's busiest). The server's /api/live/board gives the hours
 // (movements seen in the world recording, OpenSky; flights filed with the FAA ahead, US) and the rows (FAA TFMS, else seen); the
@@ -4130,7 +3769,6 @@ function bdChart() {
   else Object.assign(view, { lat:38, lon:-35, half:R_NM * 1.05 });        // SITE.start null: the whole globe
   if (has('servers')) { renderServers(); loadServers(); }
   if (has('atc')) atcInit();
-  if (has('listen')) $('lsBtn').hidden = false;
   if (has('board')) bdInit();
   const tlq = new URLSearchParams(location.search).get('tl');
   const fhq = new URLSearchParams(location.search).get('fh');
