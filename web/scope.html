@@ -427,7 +427,7 @@ const PROC_SEL = '#4fb3ff';
 // the data's sources, at the foot of the layers menu (the full list with licences is scope's NOTICE.md)
 const SOURCES_HTML = '<div class="lsrc">Sources: ' + [['https://www.openstreetmap.org/copyright', '© OpenStreetMap contributors'],
   ['https://github.com/vatsimnetwork/vatspy-data-project', 'VATSpy (CC BY-SA 4.0)'], ['https://www.rainviewer.com', 'RainViewer'],
-  ['https://www.esri.com/en-us/legal/terms/data-attributions', 'Esri'], ['https://aviationweather.gov', 'NOAA/NWS'], ['https://www.faa.gov', 'FAA'],
+  ['https://carto.com/attributions', 'CARTO'], ['https://www.esri.com/en-us/legal/terms/data-attributions', 'Esri'], ['https://aviationweather.gov', 'NOAA/NWS'], ['https://www.faa.gov', 'FAA'],
   ['https://ourairports.com/data/', 'OurAirports'], ['https://www.naturalearthdata.com', 'Natural Earth'],
   ...Object.entries(SITE.src_links || {}).map(([t, u]) => [u, t]), ['https://github.com/kyleboas/scope/blob/main/NOTICE.md', 'all sources']]
   .map(([u, t]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join(' · ') + '. Not for navigation.</div>';
@@ -734,9 +734,15 @@ function drawAirspace(c) {
 // transform. A tile still loading is stood in for by a loaded ancestor's matching corner, so zooming never flashes black.
 const BM_ORDER = ['', 'map', 'sat'];
 // Esri's (no key needed): the dark grey canvas with its labels on top, and world imagery darkened so the scope stays readable
+// CARTO's basemap key (a browser key: it's in every tile URL anyway; free non-commercial plan, carto.com/basemaps/apikey).
+// Without one, CARTO draws "API KEY REQUIRED" over its tiles, so the street map stays on Esri's Dark Gray Canvas.
+const CARTO_KEY = '';
+const carto = s => (z, x, y) => `https://basemaps.cartocdn.com/rastertiles/${s}/${z}/${x}/${y}.png?key=${CARTO_KEY}`;
 const esri = s => (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/${s}/MapServer/tile/${z}/${y}/${x}`;
 const BASEMAPS = {
-  map: { id:'map', urls:[esri('Canvas/World_Dark_Gray_Base'), esri('Canvas/World_Dark_Gray_Reference')], max:16, credit:'Esri, HERE, Garmin, © OpenStreetMap contributors' },
+  // street map: CARTO's dark basemap (OpenStreetMap data; free for non-commercial use with this credit), labels as a layer over it
+  map: CARTO_KEY ? { id:'map', urls:[carto('dark_nolabels'), carto('dark_only_labels')], max:18, credit:'© OpenStreetMap contributors © CARTO' }
+    : { id:'map', urls:[esri('Canvas/World_Dark_Gray_Base'), esri('Canvas/World_Dark_Gray_Reference')], max:16, credit:'Esri, HERE, Garmin, © OpenStreetMap contributors' },
   sat: { id:'sat', urls:[esri('World_Imagery')], max:19, dim:.35, credit:'Imagery © Esri, Maxar, Earthstar Geographics' } };
 const tileCache = new Map();           // 'style/z/x/y' -> Image (complete once loaded; .bad when it failed)
 let tilesWaiting = 0;
