@@ -7,6 +7,7 @@ everything else is shared (scope/, web/scope.html). Site code can import its own
 """
 import argparse
 import gzip
+import hashlib
 import html
 import importlib.util
 import json
@@ -18,7 +19,7 @@ from urllib.parse import parse_qs
 from scope import core
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SITE, P, STATIC = {}, {}, {}          # the site's settings, its providers, path -> (body, gzipped, type)
+SITE, P, STATIC = {}, {}, {}          # the site's settings, its providers, path -> (body, gzipped, type, etag)
 AIRPORTS = PROCS = GROUND = DIAGRAMS = None
 
 
@@ -55,14 +56,14 @@ def init(site, providers):
         files["/live/" + f] = (open(os.path.join(HERE, "web", "geo", f), "rb").read(), "application/json")
     files["/live/major.json"] = (json.dumps(AIRPORTS.major, separators=(",", ":")).encode(), "application/json")
     for path, (body, ctype) in files.items():
-        STATIC[path] = (body, gzip.compress(body, 9), ctype)
+        STATIC[path] = (body, gzip.compress(body, 9), ctype, '"%s"' % hashlib.sha1(body).hexdigest()[:16])
 
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def send(self, code, body, ctype="application/json", gz=None, cache="no-store"):
+    def send(self, code, body, ctype="application/json", gz=None, cache="no-store", etag=None):
         if isinstance(body, (dict, list)):
             body = json.dumps(body, separators=(",", ":")).encode()
         elif isinstance(body, str):
@@ -76,6 +77,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Encoding", "gzip")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", cache)
+        if etag:
+            self.send_header("ETag", etag)
+            self.send_header("Vary", "Accept-Encoding")
         self.end_headers()
         self.wfile.write(body)
 
@@ -96,8 +100,16 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/index.html":
             path = "/"
         if path in STATIC:
-            body, gz, ctype = STATIC[path]
-            return self.send(200, body, ctype, gz=gz)
+            # the browser keeps the page and its map data and asks each visit whether they changed (a 304 when not:
+            # a deploy changes them), instead of downloading about 1 MB again every time
+            body, gz, ctype, etag = STATIC[path]
+            if etag in (self.headers.get("If-None-Match") or ""):
+                self.send_response(304)
+                self.send_header("ETag", etag)
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                return
+            return self.send(200, body, ctype, gz=gz, cache="no-cache", etag=etag)
         q = parse_qs(qs)
         f = lambda k, d=0.0: float((q.get(k) or [d])[0])       # noqa: E731
         s = lambda k, n=12: (q.get(k) or [""])[0][:n]          # noqa: E731

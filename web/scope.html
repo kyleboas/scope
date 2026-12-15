@@ -115,6 +115,8 @@
   .layers { position:absolute; left:8px; bottom:38px; z-index:3; background:var(--bg); border:1px solid var(--line); border-radius:10px;
             padding:6px 0; font:12px var(--mono); color:var(--fg2); box-shadow:0 6px 24px #0008; max-height:calc(100% - var(--top) - 46px); overflow:auto; }
   .layers[hidden] { display:none; }
+  .layers .lsrc { padding:9px 14px 4px; max-width:240px; font-size:10px; line-height:1.5; color:var(--dim); white-space:normal; }
+  .layers .lsrc a { color:var(--dim); }
   .atis { margin-top:10px; font-size:11px; line-height:1.45; color:#bdbdbd; white-space:normal; word-break:break-word; }
   .atis i { display:block; font-style:normal; color:var(--dim); margin-bottom:2px; }
   .atis i b { color:#e8e8e8; }
@@ -422,6 +424,13 @@ const COL = { coast:'#555', border:'#3a3a3a', state:'#262626', grat:'#161616', r
 const PROC = { star:['#2e2e2e', [2, 5]], transition:['#2e2e2e', [2, 5]], approach:['#555', null], sid:['#262626', [8, 6]] };
 const PROC_HOME = { star:['#4a4a4a', [2, 5]], transition:['#4a4a4a', [2, 5]], approach:['#6a6a6a', null], sid:['#3c3c3c', [8, 6]] };
 const PROC_SEL = '#4fb3ff';
+// the data's sources, at the foot of the layers menu (the full list with licences is scope's NOTICE.md)
+const SOURCES_HTML = '<div class="lsrc">Sources: ' + [['https://www.openstreetmap.org/copyright', '© OpenStreetMap contributors'],
+  ['https://github.com/vatsimnetwork/vatspy-data-project', 'VATSpy (CC BY-SA 4.0)'], ['https://www.rainviewer.com', 'RainViewer'],
+  ['https://www.esri.com/en-us/legal/terms/data-attributions', 'Esri'], ['https://aviationweather.gov', 'NOAA/NWS'], ['https://www.faa.gov', 'FAA'],
+  ['https://ourairports.com/data/', 'OurAirports'], ['https://www.naturalearthdata.com', 'Natural Earth'],
+  ...Object.entries(SITE.src_links || {}).map(([t, u]) => [u, t]), ['https://github.com/kyleboas/scope/blob/main/NOTICE.md', 'all sources']]
+  .map(([u, t]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join(' · ') + '. Not for navigation.</div>';
 // map layers, as on atcscope (the stack button, bottom left; remembered). Layers icon: Tabler Icons (MIT)
 // grouped under small headings; a third field names the layer an item hangs off (indented, dimmed while that's off)
 const LAYERS = [['#', 'Procedures'], ['star', 'STARs'], ['approach', 'Approaches'], ['sid', 'SIDs'], ['allproc', 'Not in use per the ATIS'], ['nearby', 'At nearby airports'],
@@ -479,7 +488,7 @@ function makeScope(v) {
   lp.innerHTML = shown.filter(([k], i) => k !== '#' || (shown[i + 1] && shown[i + 1][0] !== '#')).map(([k, t, up]) => k === '#' ? `<h4>${t}</h4>` :
     k === 'othop' ? `<div class="lr"><span class="tagsz othop"><span>${t}</span><span><button data-oth="-10" title="Fainter" aria-label="Fainter">−</button><b data-oth="0" title="Opacity (click for ${OTH_PCT}%)">${othPct}%</b><button data-oth="10" title="Stronger" aria-label="Stronger">+</button></span></span></div>` :
     `<div class="lr${up ? ' sub' : ''}"${up ? ` data-up="${up}"` : ''}><label><input type="checkbox" data-l="${k}"${s.L[k] ? ' checked' : ''}><span>${t}</span></label>` +
-    (k === 'tags' ? `<span class="tagsz"><button data-tsz="-1" title="Smaller" aria-label="Smaller tags">−</button><b data-tsz="0" title="Text size (click for the default)">${tagSize()}</b><button data-tsz="1" title="Larger" aria-label="Larger tags">+</button></span>` : '') + '</div>').join('');
+    (k === 'tags' ? `<span class="tagsz"><button data-tsz="-1" title="Smaller" aria-label="Smaller tags">−</button><b data-tsz="0" title="Text size (click for the default)">${tagSize()}</b><button data-tsz="1" title="Larger" aria-label="Larger tags">+</button></span>` : '') + '</div>').join('') + SOURCES_HTML;
   const dimSubs = () => lp.querySelectorAll('[data-up]').forEach(r => r.classList.toggle('off', !r.dataset.up.split(' ').some(k => s.L[k])));
   dimSubs();
   lp.addEventListener('click', e => { const b = e.target.closest('[data-tsz]'); if (b) setTagPx(+b.dataset.tsz ? tagSize() + +b.dataset.tsz : null);
@@ -805,8 +814,13 @@ function drawTiles(c, B) {
   }
   if (B.dim) { c.fillStyle = `rgba(0,0,0,${B.dim})`; c.fillRect(0, 0, w, h); }
 }
+// the sources of what's on the map now, bottom right (each licence asks for its credit where its data is shown; the layers
+// menu links them all): the background, radar, OpenStreetMap's ground maps and VATSpy's Center boundaries
 function basemapCredit(c) {
-  const B = BASEMAPS[L.basemap], t = [B && B.credit, radarShown() && radarSrc().credit].filter(Boolean).join(' · '); if (!t) return; const d = dpr();
+  const B = BASEMAPS[L.basemap], osm = B && /OpenStreetMap/.test(B.credit);
+  const t = [B && B.credit, radarShown() && radarSrc().credit,
+    !osm && L.taxi && view.half < 4 && groundsShown().length && 'ground map data © OpenStreetMap contributors',
+    L.centers && CENTERS && 'Center boundaries VATSpy (CC BY-SA 4.0)'].filter(Boolean).join(' · '); if (!t) return; const d = dpr();
   c.font = `${10 * d}px ui-monospace, Menlo, monospace`; c.textAlign = 'right'; c.fillStyle = '#9a9a9a'; c.shadowColor = '#000'; c.shadowBlur = 3 * d;
   c.fillText(t, P0.w - 8 * d, P0.h - (PHONE.matches ? 52 : 40) * d); c.textAlign = 'left'; c.shadowBlur = 0;
 }
@@ -872,7 +886,7 @@ async function loadRadar() {
     if (RADAR && RADAR.id === f.path) return;
     const u = j.host + f.path, hm = new Date(f.time * 1000).toISOString().slice(11, 16).replace(':', '');
     RADAR = { id:f.path, urls:[(z, x, y) => `${u}/256/${z}/${x}/${y}/2/1_1.png`], max:7, alpha:.7, prev:RADAR && { ...RADAR, prev:null },
-              credit:`radar ${hm}Z RainViewer` };
+              credit:`radar ${hm}Z · weather data by RainViewer` };
     mapKey = '';
   } catch (e) { radarT = Date.now() - RADAR_MS + 30000; }
 }
@@ -4112,14 +4126,16 @@ function bdChart() {
   fetch('/live/lines.json').then(r => r.json()).then(j => { LINES = { coast:prepLines(j.coast), borders:prepLines(j.borders), states:prepLines(j.states) }; mapKey = ''; });
   loadCenters(); loadAirspace();
   fetch('/live/ksfo.json').then(r => r.json()).then(j => { KSFO = j; mapKey = ''; });
-  try { MAJOR = await (await fetch('/live/major.json')).json(); mapKey = ''; } catch (e) {}
-  if (want) {
+  const majorP = fetch('/live/major.json').then(r => r.json()).then(j => { MAJOR = j; mapKey = ''; }).catch(() => {});
+  if (want) {   // the airport to open on comes from a search (a few hundred bytes), not major.json (about 170 kB), so the first poll goes out sooner
     const id = want[0].toUpperCase();
-    let a = MAJOR.find(x => x[0] === id || x[1] === id);
-    if (!a) { try { a = (await (await fetch('/api/live/search?q=' + encodeURIComponent(id))).json())[0]; } catch (e) {} }
+    let a = null;
+    try { const l = await (await fetch('/api/live/search?q=' + encodeURIComponent(id))).json(); a = l.find(x => x[0] === id || x[1] === id) || l[0]; } catch (e) {}
+    if (!a) { await majorP; a = MAJOR.find(x => x[0] === id || x[1] === id); }
     if (a) setHome(a, true, want[1] ? +want[1] : 40);
     schedule(0);
   }
+  await majorP;
   // a split scope given an airport of its own last time
   for (const s of scopes.slice(1)) {
     const id = (() => { try { return localStorage.getItem(KEY + '-apt-' + s.n); } catch (e) { return null; } })(); if (!id) continue;
