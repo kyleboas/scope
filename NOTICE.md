@@ -27,7 +27,7 @@ feeds are in that site's NOTICE):
   <https://github.com/mozilla/pdf.js>), loaded from jsDelivr.
 - **ATIS** is from atis.info (FAA D-ATIS); **METARs**, and the weather layers' **SIGMETs, G-AIRMETs, CWAs and PIREPs**,
   from aviationweather.gov (NOAA/NWS Aviation Weather Center; US government data, not for navigation).
-- **Map backgrounds** (the MAP button: street map and satellite) are Esri's tile services, loaded by the browser at run time:
+- **Map backgrounds** (the MAP button: street map and satellite; turned off for now, `BASEMAPS_ON` in `web/scope.html`) are Esri's tile services, loaded by the browser at run time:
   the Dark Gray Canvas (Esri, HERE, Garmin, © OpenStreetMap contributors) and World Imagery (Esri, Maxar, Earthstar Geographics).
   They are credited on the map while shown.
 - **Weather radar** (Layers: Radar) is RainViewer's (<https://www.rainviewer.com/api.html>) zoomed out, and close in near a

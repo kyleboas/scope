@@ -424,10 +424,13 @@ const COL = { coast:'#555', border:'#3a3a3a', state:'#262626', grat:'#161616', r
 const PROC = { star:['#2e2e2e', [2, 5]], transition:['#2e2e2e', [2, 5]], approach:['#555', null], sid:['#262626', [8, 6]] };
 const PROC_HOME = { star:['#4a4a4a', [2, 5]], transition:['#4a4a4a', [2, 5]], approach:['#6a6a6a', null], sid:['#3c3c3c', [8, 6]] };
 const PROC_SEL = '#4fb3ff';
+// map backgrounds (the MAP button: street map, satellite): off for now. Esri's tiles want an ArcGIS account or key, and CARTO's
+// a key since September 2026; set true (and give the tiles a key) to bring the button back
+const BASEMAPS_ON = false;
 // the data's sources, at the foot of the layers menu (the full list with licences is scope's NOTICE.md)
 const SOURCES_HTML = '<div class="lsrc">Sources: ' + [['https://www.openstreetmap.org/copyright', '© OpenStreetMap contributors'],
   ['https://github.com/vatsimnetwork/vatspy-data-project', 'VATSpy (CC BY-SA 4.0)'], ['https://www.rainviewer.com', 'RainViewer'],
-  ['https://www.esri.com/en-us/legal/terms/data-attributions', 'Esri'], ['https://aviationweather.gov', 'NOAA/NWS'], ['https://www.faa.gov', 'FAA'],
+  ...(BASEMAPS_ON ? [['https://www.esri.com/en-us/legal/terms/data-attributions', 'Esri']] : []), ['https://aviationweather.gov', 'NOAA/NWS'], ['https://www.faa.gov', 'FAA'],
   ['https://ourairports.com/data/', 'OurAirports'], ['https://www.naturalearthdata.com', 'Natural Earth'],
   ...Object.entries(SITE.src_links || {}).map(([t, u]) => [u, t]), ['https://github.com/kyleboas/scope/blob/main/NOTICE.md', 'all sources']]
   .map(([u, t]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join(' · ') + '. Not for navigation.</div>';
@@ -473,7 +476,7 @@ function makeScope(v) {
   const el = document.createElement('div'), n = scopes.length; el.className = 'tile';
   el.innerHTML = `<canvas></canvas><div class="layers" hidden></div><div class="views">${n ? '' : '<button data-layout></button>'}` +
     `<button data-layers title="Layers" aria-label="Layers">${ico('layers')}</button>` + (n ? '<button data-apt></button>' : '') +
-    '<button data-bm title="Map background: the scope (black), a street map or satellite imagery (click to change)"></button><button data-v="0.8">GND</button><button data-v="3">FLD</button><button data-v="40">APP</button><button data-v="250">CTR</button><button data-v="globe">GLOBE</button></div>' +
+    (BASEMAPS_ON ? '<button data-bm title="Map background: the scope (black), a street map or satellite imagery (click to change)"></button>' : '') + '<button data-v="0.8">GND</button><button data-v="3">FLD</button><button data-v="40">APP</button><button data-v="250">CTR</button><button data-v="globe">GLOBE</button></div>' +
     (n ? '<div class="tapt" hidden><input placeholder="Airport for this scope..." autocomplete="off" spellcheck="false"><div class="r"></div></div>' : '');
   $('tiles').appendChild(el);
   const c = el.querySelector('canvas'), m = document.createElement('canvas');
@@ -498,10 +501,10 @@ function makeScope(v) {
   el.querySelector('[data-layers]').onclick = () => { lp.hidden = !lp.hidden; };
   document.addEventListener('pointerdown', e => { if (!lp.hidden && !lp.contains(e.target) && !e.target.closest('[data-layers]')) lp.hidden = true; });
   if (!n) el.querySelector('[data-layout]').onclick = () => setLayout(LAYOUTS[(LAYOUTS.indexOf($('tiles').className) + 1) % LAYOUTS.length]);
-  const bm = el.querySelector('[data-bm]'), bmShow = () => { bm.textContent = s.L.basemap === 'sat' ? 'SAT' : 'MAP'; bm.classList.toggle('on', !!s.L.basemap); };
+  const bm = el.querySelector('[data-bm]'); if (bm) { const bmShow = () => { bm.textContent = s.L.basemap === 'sat' ? 'SAT' : 'MAP'; bm.classList.toggle('on', !!s.L.basemap); };
   bmShow();
   bm.onclick = () => { s.L.basemap = BM_ORDER[(BM_ORDER.indexOf(s.L.basemap || '') + 1) % BM_ORDER.length]; s.key = ''; bmShow();
-    try { localStorage.setItem(lkey, JSON.stringify(s.L)); } catch (err) {} };
+    try { localStorage.setItem(lkey, JSON.stringify(s.L)); } catch (err) {} }; }
   el.querySelectorAll('.views [data-v]').forEach(b => b.onclick = () => {
     use(s); const v = b.dataset.v; view.half = v === 'globe' ? R_NM * 1.05 : +v;
     const h = s.apt || home; if (v !== 'globe' && h && gc(view.lat, view.lon, h[5], h[6]) < 600) { view.lat = h[5]; view.lon = h[6]; }
@@ -735,7 +738,7 @@ function drawAirspace(c) {
 const BM_ORDER = ['', 'map', 'sat'];
 // Esri's (no key needed): the dark grey canvas with its labels on top, and world imagery darkened so the scope stays readable
 const esri = s => (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/${s}/MapServer/tile/${z}/${y}/${x}`;
-const BASEMAPS = {
+const BASEMAPS = !BASEMAPS_ON ? {} : {
   map: { id:'map', urls:[esri('Canvas/World_Dark_Gray_Base'), esri('Canvas/World_Dark_Gray_Reference')], max:16, credit:'Esri, HERE, Garmin, © OpenStreetMap contributors' },
   sat: { id:'sat', urls:[esri('World_Imagery')], max:19, dim:.35, credit:'Imagery © Esri, Maxar, Earthstar Geographics' } };
 const tileCache = new Map();           // 'style/z/x/y' -> Image (complete once loaded; .bad when it failed)
