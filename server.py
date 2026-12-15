@@ -13,6 +13,8 @@ import importlib.util
 import json
 import os
 import sys
+import threading
+from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
 
@@ -21,6 +23,26 @@ from scope import core
 HERE = os.path.dirname(os.path.abspath(__file__))
 SITE, P, STATIC = {}, {}, {}          # the site's settings, its providers, path -> (body, gzipped, type, etag)
 AIRPORTS = PROCS = GROUND = DIAGRAMS = None
+# the page polls traffic every 2 s; everyone looking at the same area gets the same answer object from the site's
+# cache, so its JSON and gzip are made once and sent to all of them. Answers live this long at Cloudflare's edge
+# (s-maxage), and the page asks for areas on a fixed grid, so most polls are answered there and never reach us.
+EDGE_S = {"traffic": 2, "world": 5}
+ENCODED, ENCODED_LOCK = OrderedDict(), threading.Lock()   # id(answer) -> (answer, json bytes, gzipped)
+
+
+def encoded(obj):
+    """(json bytes, gzipped) for an answer, made once per answer object (the object is kept, so its id isn't reused)"""
+    with ENCODED_LOCK:
+        hit = ENCODED.get(id(obj))
+        if hit and hit[0] is obj:
+            return hit[1], hit[2]
+    body = json.dumps(obj, separators=(",", ":")).encode()
+    gz = gzip.compress(body, 5)
+    with ENCODED_LOCK:
+        ENCODED[id(obj)] = (obj, body, gz)
+        while len(ENCODED) > 64:
+            ENCODED.popitem(last=False)
+    return body, gz
 
 
 def load(site_dir):
@@ -115,7 +137,8 @@ class Handler(BaseHTTPRequestHandler):
         s = lambda k, n=12: (q.get(k) or [""])[0][:n]          # noqa: E731
         kw = {"server": s("srv", 10)} if "servers" in P.get("features", []) else {}   # sites with several servers (infinitescope)
         if path == "/api/live":
-            return self.send(200, P["traffic"].get(f("lat"), f("lon"), max(5.0, min(P["max_nm"], f("nm", 60))), **kw))
+            body, gz = encoded(P["traffic"].get(f("lat"), f("lon"), max(5.0, min(P["max_nm"], f("nm", 60))), **kw))
+            return self.send(200, body, gz=gz, cache=f"public, max-age=0, s-maxage={EDGE_S['traffic']}")
         if path == "/api/live/area":
             return self.send(200, AIRPORTS.area(f("lat"), f("lon"), f("nm", 30)))
         if path == "/api/live/airport":
@@ -139,7 +162,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, P["atis"].get(s("id"), **kw))
         if path == "/api/live/world" and P.get("world"):
             body, gz = P["world"].get(**kw)
-            return self.send(200, body, gz=gz)
+            return self.send(200, body, gz=gz, cache=f"public, max-age=0, s-maxage={EDGE_S['world']}")
         if path == "/api/live/routes" and P.get("routes"):
             return self.send(200, P["routes"].get(s("cs", 2000).split(",")[:80]))
         name = path[len("/api/live/"):] if path.startswith("/api/live/") else ""
