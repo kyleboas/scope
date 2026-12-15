@@ -424,13 +424,13 @@ const COL = { coast:'#555', border:'#3a3a3a', state:'#262626', grat:'#161616', r
 const PROC = { star:['#2e2e2e', [2, 5]], transition:['#2e2e2e', [2, 5]], approach:['#555', null], sid:['#262626', [8, 6]] };
 const PROC_HOME = { star:['#4a4a4a', [2, 5]], transition:['#4a4a4a', [2, 5]], approach:['#6a6a6a', null], sid:['#3c3c3c', [8, 6]] };
 const PROC_SEL = '#4fb3ff';
-// map backgrounds (the MAP button: street map, satellite), all free with no key: OpenStreetMap's standard tiles darkened here,
-// EOX's Sentinel-2 cloudless for satellite. false hides the button.
+// map background (the MAP button: a street map), free with no key: OpenStreetMap's standard tiles darkened here. No satellite
+// for now (EOX's Sentinel-2 mosaic is non-commercial only; Esri's needs an account). false hides the button.
 const BASEMAPS_ON = true;
 // the data's sources, at the foot of the layers menu (the full list with licences is scope's NOTICE.md)
 const SOURCES_HTML = '<div class="lsrc">Sources: ' + [['https://www.openstreetmap.org/copyright', '© OpenStreetMap contributors'],
   ['https://github.com/vatsimnetwork/vatspy-data-project', 'VATSpy (CC BY-SA 4.0)'], ['https://www.rainviewer.com', 'RainViewer'],
-  ...(BASEMAPS_ON ? [['https://s2maps.eu', 'Sentinel-2 cloudless by EOX (CC BY-NC-SA 4.0)'], ['https://operations.osmfoundation.org/policies/tiles/', 'OSM tiles']] : []), ['https://aviationweather.gov', 'NOAA/NWS'], ['https://www.faa.gov', 'FAA'],
+  ...(BASEMAPS_ON ? [['https://operations.osmfoundation.org/policies/tiles/', 'OSM tiles']] : []), ['https://aviationweather.gov', 'NOAA/NWS'], ['https://www.faa.gov', 'FAA'],
   ['https://ourairports.com/data/', 'OurAirports'], ['https://www.naturalearthdata.com', 'Natural Earth'],
   ...Object.entries(SITE.src_links || {}).map(([t, u]) => [u, t]), ['https://github.com/kyleboas/scope/blob/main/NOTICE.md', 'all sources']]
   .map(([u, t]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join(' · ') + '. Not for navigation.</div>';
@@ -476,7 +476,7 @@ function makeScope(v) {
   const el = document.createElement('div'), n = scopes.length; el.className = 'tile';
   el.innerHTML = `<canvas></canvas><div class="layers" hidden></div><div class="views">${n ? '' : '<button data-layout></button>'}` +
     `<button data-layers title="Layers" aria-label="Layers">${ico('layers')}</button>` + (n ? '<button data-apt></button>' : '') +
-    (BASEMAPS_ON ? '<button data-bm title="Map background: the scope (black), a street map or satellite imagery (click to change)"></button>' : '') + '<button data-v="0.8">GND</button><button data-v="3">FLD</button><button data-v="40">APP</button><button data-v="250">CTR</button><button data-v="globe">GLOBE</button></div>' +
+    (BASEMAPS_ON ? '<button data-bm title="Map background: the scope (black) or a street map (click to change)"></button>' : '') + '<button data-v="0.8">GND</button><button data-v="3">FLD</button><button data-v="40">APP</button><button data-v="250">CTR</button><button data-v="globe">GLOBE</button></div>' +
     (n ? '<div class="tapt" hidden><input placeholder="Airport for this scope..." autocomplete="off" spellcheck="false"><div class="r"></div></div>' : '');
   $('tiles').appendChild(el);
   const c = el.querySelector('canvas'), m = document.createElement('canvas');
@@ -501,7 +501,7 @@ function makeScope(v) {
   el.querySelector('[data-layers]').onclick = () => { lp.hidden = !lp.hidden; };
   document.addEventListener('pointerdown', e => { if (!lp.hidden && !lp.contains(e.target) && !e.target.closest('[data-layers]')) lp.hidden = true; });
   if (!n) el.querySelector('[data-layout]').onclick = () => setLayout(LAYOUTS[(LAYOUTS.indexOf($('tiles').className) + 1) % LAYOUTS.length]);
-  const bm = el.querySelector('[data-bm]'); if (bm) { const bmShow = () => { bm.textContent = s.L.basemap === 'sat' ? 'SAT' : 'MAP'; bm.classList.toggle('on', !!s.L.basemap); };
+  const bm = el.querySelector('[data-bm]'); if (bm) { const bmShow = () => { bm.textContent = 'MAP'; bm.classList.toggle('on', !!s.L.basemap); };
   bmShow();
   bm.onclick = () => { s.L.basemap = BM_ORDER[(BM_ORDER.indexOf(s.L.basemap || '') + 1) % BM_ORDER.length]; s.key = ''; bmShow();
     try { localStorage.setItem(lkey, JSON.stringify(s.L)); } catch (err) {} }; }
@@ -732,14 +732,12 @@ function drawAirspace(c) {
     c.beginPath(); c.moveTo(x - 9 * d, y + .5 * d); c.lineTo(x + 9 * d, y + .5 * d); c.stroke(); }
   c.textAlign = 'left';
 }
-// Center airspaces (ARTCCs: street map or satellite tiles (the MAP button)
+// Center airspaces (ARTCCs: street map tiles (the MAP button)
 // Web Mercator tiles warped onto the globe: each tile cut into a grid of cells, each cell drawn as two triangles with an affine
 // transform. A tile still loading is stood in for by a loaded ancestor's matching corner, so zooming never flashes black.
-const BM_ORDER = ['', 'map', 'sat'];
+const BM_ORDER = ['', 'map'];
 // Street map: OpenStreetMap's standard tiles (their tile policy: light use, credited; the browser sends the Referer it asks for),
 // turned dark grey here so the scope stays readable: inverted, greyed and dimmed, pixel by pixel (works in every browser).
-// Satellite: EOX's Sentinel-2 cloudless 2024 mosaic (10 m, worldwide; free for non-commercial use, CC BY-NC-SA 4.0). USGS's
-// sharper US imagery was tried over it and left out: its tiles have black no-data blocks.
 function darkTile(im) {
   const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
   const c = cv.getContext('2d'); c.drawImage(im, 0, 0);
@@ -753,8 +751,7 @@ function darkTile(im) {
 }
 const BASEMAPS = !BASEMAPS_ON ? {} : {
   map: { id:'map', urls:[(z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`], max:19, filter:darkTile, credit:'© OpenStreetMap contributors' },
-  sat: { id:'sat', urls:[(z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/${z}/${y}/${x}.jpg`],
-         max:15, dim:.35, credit:'Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)' } };
+};
 const tileCache = new Map();           // 'style/z/x/y' -> Image (complete once loaded; .bad when it failed)
 let tilesWaiting = 0;
 function tileImg(B, li, z, x, y, load) {
@@ -1088,7 +1085,7 @@ function groundsShown() {
   return out;
 }
 // close in on a ground map the scope takes an ASDE-X look: a grey field, navy taxiways and aprons, blue buildings, black runways,
-// white aircraft. 1 from 2 nm in, fading back to the black scope by 4 nm; not over a street map or satellite basemap
+// white aircraft. 1 from 2 nm in, fading back to the black scope by 4 nm; not over a street map basemap
 const ASDE = { field:'#4d4d4d', ap:'#1b2c66', tw:'#1b2c66', tl:'#1b2c66', tm:'#2b4f93', rwy:'#000000', cargo:'#f0902a', car:'#b77cff', txt:'#c8c8c8', pp:'#6d86c4', gnd:'#ffffff' };
 // an airplane, nose up, about 14 px across; cargo airlines by ICAO callsign prefix
 const PLANE = new Path2D('M0 -7L1 -5.5L1 -2L7 1.2L7 2.4L1 .8L1 4.2L3 5.6L3 6.6L0 5.9L-3 6.6L-3 5.6L-1 4.2L-1 .8L-7 2.4L-7 1.2L-1 -2L-1 -5.5Z');
