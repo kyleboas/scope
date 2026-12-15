@@ -65,8 +65,8 @@ directory on `sys.path`, so `site.py` can `import` the site's other modules and 
     year}, country:[name, ISO], typeinfo:{desc, engines, kind, wake}, photo:{src, link, by}}`; `scope.aircraft.Lookup` gives
     the country and type), `servers` (a server picker; then `traffic`, `world` and
     `atis` get a `server=` keyword, from the page's `srv`), `atc`, `flight` and `timelapse` (a header
-    button and a playback bar for recordings served by a `timelapse` endpoint; see livescope's `timelapse.py`;
-    `?a=list` may answer `no_rec` with a `note` for a site that only plays recordings, and a recording may carry
+    button listing a site's recordings and a playback bar for them, served by a `timelapse` endpoint (atc-at-home's sim
+    replays): `?a=list` returns `{recs, note}`, `?a=frames&id=&from=&every=` their snapshots; a recording may carry
     `clock: "elapsed"` with `zero` (the bar counts from it instead of showing the time of day), `speeds`, `speed`,
     `back: [url, label, title]` (a bar button in place of LIVE ✕) and `sub` (its line in the list)),
     `listen` (a LISTEN header button: the page hears a radio feed through an audio input or, in Chrome / Edge, a shared tab, writes
@@ -132,7 +132,7 @@ scope/weather.py D-ATIS (atis.info) and METARs (aviationweather.gov)
 scope/hazards.py SIGMETs, G-AIRMETs, CWAs and PIREPs (aviationweather.gov) for the weather layers
 web/scope.html   the shared client (canvas, no build step)
 web/geo/         coastlines/borders/states (Natural Earth) and KSFO finals
-livedata/        airports (OurAirports), procedures (FAA CIFP); ground/ and timelapse/ are written at runtime
+livedata/        airports (OurAirports), procedures (FAA CIFP); ground/ is written at runtime
 tools/           builders for livedata/ and web/geo/
 ```
 
