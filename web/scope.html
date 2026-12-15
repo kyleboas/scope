@@ -1460,7 +1460,8 @@ function drawAircraft() {
     drawn.push({ a, px, py });
     const oa = out ? othA() : 1;                             // their opacity (the layers menu)
     const lines = !out || L.fltrails;                         // with its trail and track line unless that layer is off
-    if (lines && L.trails && !SITE.no_history && !far && !a.ground)   // none behind aircraft on the ground for (const [i, q] of trailDots(a, la, lo).entries()) {
+    // history trails, none behind aircraft on the ground
+    if (lines && L.trails && !SITE.no_history && !far && !a.ground) for (const [i, q] of trailDots(a, la, lo).entries()) {
       const [hx, hy, hz] = proj(q[0], q[1]); if (hz < 0) continue;
       ctx.globalAlpha = (0.25 + i * 0.12) * oa; ctx.fillStyle = COL.hist; ctx.beginPath(); ctx.arc(hx, hy, 2.4 * d, 0, 7); ctx.fill();
     }
