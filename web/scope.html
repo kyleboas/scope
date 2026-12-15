@@ -2261,7 +2261,7 @@ function select(id) {
 }
 let homeInfo = null;
 function setHome(a, fly, half) {
-  home = a; homeCardShut = false; select(null); try { localStorage.setItem(KEY + '-home', a[0]); } catch (e) {} procSel = null; flowMem.clear();
+  home = a; homeCardShut = false; select(null); procSel = null; flowMem.clear();
   if (S) updateFlow(); renderFlt();
   if (!procs.has(a[0])) loadProcs(a[5], a[6], 30, a[0]);
   fetch('/api/live/airport?id=' + encodeURIComponent(a[0])).then(r => r.json()).then(j => { homeInfo = j; mapKey = ''; renderCard(); }).catch(() => {});
@@ -4127,10 +4127,9 @@ function bdChart() {
   let want = null;
   const m = h.match(/^(-?[\d.]+),(-?[\d.]+),([\d.]+)$/);
   if (m) { Object.assign(view, { lat:+m[1], lon:+m[2], half:Math.max(HALF_MIN, Math.min(HALF_GLOBE, +m[3])) }); Object.assign(scopes[1].view, { lat:+m[1], lon:+m[2] }); }
-  const last = (() => { try { return localStorage.getItem(KEY + '-home'); } catch (e) { return null; } })();   // the airport picked last time
   if (m) {}
-  else if (h || ((SITE.start !== null || last) && (SITE.tl_home || !new URLSearchParams(location.search).get('tl')) && !new URLSearchParams(location.search).get('fh'))) want = (h || last || SITE.start || 'KSFO/52').split('/');
-  else Object.assign(view, { lat:38, lon:-35, half:R_NM * 1.05 });        // SITE.start null: the whole globe
+  else if (h || (SITE.start && (SITE.tl_home || !new URLSearchParams(location.search).get('tl')) && !new URLSearchParams(location.search).get('fh'))) want = (h || SITE.start).split('/');
+  else Object.assign(view, { lat:38, lon:-35, half:R_NM * 1.05 });        // no hash and no SITE.start: the whole globe
   if (has('servers')) { renderServers(); loadServers(); }
   if (has('atc')) atcInit();
   if (has('listen')) $('lsBtn').hidden = false;
