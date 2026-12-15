@@ -424,13 +424,13 @@ const COL = { coast:'#555', border:'#3a3a3a', state:'#262626', grat:'#161616', r
 const PROC = { star:['#2e2e2e', [2, 5]], transition:['#2e2e2e', [2, 5]], approach:['#555', null], sid:['#262626', [8, 6]] };
 const PROC_HOME = { star:['#4a4a4a', [2, 5]], transition:['#4a4a4a', [2, 5]], approach:['#6a6a6a', null], sid:['#3c3c3c', [8, 6]] };
 const PROC_SEL = '#4fb3ff';
-// map backgrounds (the MAP button: street map, satellite): off for now. Esri's tiles want an ArcGIS account or key, and CARTO's
-// a key since September 2026; set true (and give the tiles a key) to bring the button back
-const BASEMAPS_ON = false;
+// map backgrounds (the MAP button: street map, satellite), all free with no key: OpenStreetMap's standard tiles darkened here,
+// EOX's Sentinel-2 cloudless for satellite. false hides the button.
+const BASEMAPS_ON = true;
 // the data's sources, at the foot of the layers menu (the full list with licences is scope's NOTICE.md)
 const SOURCES_HTML = '<div class="lsrc">Sources: ' + [['https://www.openstreetmap.org/copyright', '© OpenStreetMap contributors'],
   ['https://github.com/vatsimnetwork/vatspy-data-project', 'VATSpy (CC BY-SA 4.0)'], ['https://www.rainviewer.com', 'RainViewer'],
-  ...(BASEMAPS_ON ? [['https://www.esri.com/en-us/legal/terms/data-attributions', 'Esri']] : []), ['https://aviationweather.gov', 'NOAA/NWS'], ['https://www.faa.gov', 'FAA'],
+  ...(BASEMAPS_ON ? [['https://s2maps.eu', 'Sentinel-2 cloudless by EOX (CC BY-NC-SA 4.0)'], ['https://operations.osmfoundation.org/policies/tiles/', 'OSM tiles']] : []), ['https://aviationweather.gov', 'NOAA/NWS'], ['https://www.faa.gov', 'FAA'],
   ['https://ourairports.com/data/', 'OurAirports'], ['https://www.naturalearthdata.com', 'Natural Earth'],
   ...Object.entries(SITE.src_links || {}).map(([t, u]) => [u, t]), ['https://github.com/kyleboas/scope/blob/main/NOTICE.md', 'all sources']]
   .map(([u, t]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join(' · ') + '. Not for navigation.</div>';
@@ -736,11 +736,25 @@ function drawAirspace(c) {
 // Web Mercator tiles warped onto the globe: each tile cut into a grid of cells, each cell drawn as two triangles with an affine
 // transform. A tile still loading is stood in for by a loaded ancestor's matching corner, so zooming never flashes black.
 const BM_ORDER = ['', 'map', 'sat'];
-// Esri's (no key needed): the dark grey canvas with its labels on top, and world imagery darkened so the scope stays readable
-const esri = s => (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/${s}/MapServer/tile/${z}/${y}/${x}`;
+// Street map: OpenStreetMap's standard tiles (their tile policy: light use, credited; the browser sends the Referer it asks for),
+// turned dark grey here so the scope stays readable: inverted, greyed and dimmed, pixel by pixel (works in every browser).
+// Satellite: EOX's Sentinel-2 cloudless 2024 mosaic (10 m, worldwide; free for non-commercial use, CC BY-NC-SA 4.0). USGS's
+// sharper US imagery was tried over it and left out: its tiles have black no-data blocks.
+function darkTile(im) {
+  const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
+  const c = cv.getContext('2d'); c.drawImage(im, 0, 0);
+  const D = c.getImageData(0, 0, cv.width, cv.height), p = D.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const g = 255 - (p[i] * .3 + p[i + 1] * .59 + p[i + 2] * .11);        // inverted luminance: light land dark, dark text light
+    const v = Math.min(255, Math.max(0, (g - 128) * 1.15 + 128) * .62);  // a touch more contrast, then dimmed
+    p[i] = p[i + 1] = p[i + 2] = v;
+  }
+  c.putImageData(D, 0, 0); return cv;
+}
 const BASEMAPS = !BASEMAPS_ON ? {} : {
-  map: { id:'map', urls:[esri('Canvas/World_Dark_Gray_Base'), esri('Canvas/World_Dark_Gray_Reference')], max:16, credit:'Esri, HERE, Garmin, © OpenStreetMap contributors' },
-  sat: { id:'sat', urls:[esri('World_Imagery')], max:19, dim:.35, credit:'Imagery © Esri, Maxar, Earthstar Geographics' } };
+  map: { id:'map', urls:[(z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`], max:19, filter:darkTile, credit:'© OpenStreetMap contributors' },
+  sat: { id:'sat', urls:[(z, x, y) => `https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/${z}/${y}/${x}.jpg`],
+         max:15, dim:.35, credit:'Sentinel-2 cloudless - https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)' } };
 const tileCache = new Map();           // 'style/z/x/y' -> Image (complete once loaded; .bad when it failed)
 let tilesWaiting = 0;
 function tileImg(B, li, z, x, y, load) {
