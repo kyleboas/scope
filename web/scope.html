@@ -1058,7 +1058,10 @@ function groundsShown() {
 }
 // close in on a ground map the scope takes an ASDE-X look: a grey field, navy taxiways and aprons, blue buildings, black runways,
 // white aircraft. 1 from 2 nm in, fading back to the black scope by 4 nm; not over a street map or satellite basemap
-const ASDE = { field:'#4d4d4d', ap:'#1b2c66', tw:'#1b2c66', tl:'#1b2c66', tm:'#2b4f93', rwy:'#000000', txt:'#c8c8c8', pp:'#6d86c4', gnd:'#ffffff', hist:'#5ac8fa' };
+const ASDE = { field:'#4d4d4d', ap:'#1b2c66', tw:'#1b2c66', tl:'#1b2c66', tm:'#2b4f93', rwy:'#000000', cargo:'#f0902a', txt:'#c8c8c8', pp:'#6d86c4', gnd:'#ffffff', hist:'#5ac8fa' };
+// an airplane, nose up, about 14 px across; cargo airlines by ICAO callsign prefix
+const PLANE = new Path2D('M0 -7L1 -5.5L1 -2L7 1.2L7 2.4L1 .8L1 4.2L3 5.6L3 6.6L0 5.9L-3 6.6L-3 5.6L-1 4.2L-1 .8L-7 2.4L-7 1.2L-1 -2L-1 -5.5Z');
+const ASDE_CARGO = /^(UPS|FDX|ABD|GTI|CKS|ABX|ATN|CLX|GEC|BOX|PAC|KYE|NCA|CAO|CKK|CPA9|ACA9|DHK|DHX|BCS|AJT|MTN|SOO|WGN|LCO|CLU|QTR9|UAE9|ETD9|SQC|KAL9|AAR9|ICV|TAY|ABW|CMB|NAC|FTO|AEG|TPA|SWN|MXY|LTC|VCV|KFS|RCH)/;
 function asdeK() { return L.taxi && !BASEMAPS[L.basemap] && view.half < 4 && groundsShown().length ? Math.min(1, (4 - view.half) / 2) : 0; }
 const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 function mixCol(a, b, k) {                                // #rrggbb a to b, k from 0 to 1
@@ -1475,7 +1478,11 @@ function drawAircraft() {
       ctx.beginPath(); ctx.arc(px, py, (far ? 2 : 3) * d, 0, 7); ctx.stroke(); }
     else if (!out) {                          // (TAGS on one filtered out: its grey dot is drawn, the data block follows in dim green)
     ctx.fillStyle = emer ? COL.alert : talk ? COL.sel : a.ps && !blend ? (isSel ? COL.sel : a.ps[1]) : a.ground ? gndCol : isSel ? COL.sel : blend ? COL.dbDim : far ? COL.db : '#d0d0d0';
-    if (a.ps && !blend && !far) {        // a.ps [letter, colour]: the STARS position symbol (the controlling position) instead of the dot
+    if (ak > .5 && !far && !(a.ps && !blend)) {          // ASDE-X look: an airplane pointing along its track, white (cargo orange)
+      if (!emer && !talk && !isSel && !blend) ctx.fillStyle = ASDE_CARGO.test(a.cs || '') ? ASDE.cargo : ASDE.gnd;
+      ctx.save(); ctx.translate(px, py); ctx.rotate((trk || 0) * D2R); ctx.scale(d * (isSel || isHov ? 1.2 : 1), d * (isSel || isHov ? 1.2 : 1));
+      ctx.fill(PLANE); ctx.restore();
+    } else if (a.ps && !blend && !far) {        // a.ps [letter, colour]: the STARS position symbol (the controlling position) instead of the dot
       ctx.font = FONT(TAG(a.ground ? 9 : 11)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(a.ps[0], px, py + .5*d);
       ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     } else { ctx.beginPath(); ctx.arc(px, py, (a.ground && !isSel && !isHov ? (far ? 1 : view.half > 6 ? 1.5 : 2.4) : blend ? 1.3 : far ? 1.6 : 2.4) * d, 0, 7); ctx.fill(); }
