@@ -102,6 +102,7 @@
   .views { position:absolute; left:8px; bottom:8px; z-index:2; display:flex; }
   .views button { color:#555; font-size:11px; padding:4px 6px; }
   .views button:hover, .views button.on { color:#bbb; background:none; }
+  .asde .views button, .flt.asde, .flt.asde button { color:#9a9a9a; } .asde .views button:hover, .asde .views button.on, .flt.asde button:hover, .flt.asde button.on { color:#fff; }   /* on the ASDE-X grey */
   .fol { position:absolute; left:50%; transform:translateX(-50%); bottom:44px; z-index:2; background:rgba(28,28,30,.92); border:1px solid #ff9f0a; border-radius:4px; color:#ff9f0a; font:11px var(--mono); padding:5px 10px; cursor:pointer; white-space:nowrap; }
   .fol[hidden] { display:none; } .fol b { font-weight:normal; color:var(--fg); margin:0 6px; }
   .flt { position:absolute; right:8px; bottom:8px; z-index:2; display:flex; align-items:center; color:#444; font-size:11px; }
@@ -883,6 +884,8 @@ function drawMap() {
   const c = mctx, d = dpr();
   c.fillStyle = '#000'; c.fillRect(0, 0, map.width, map.height);
   drawBasemap(c);
+  const ak = asdeK();
+  if (ak) { c.globalAlpha = ak; c.fillStyle = ASDE.field; c.fillRect(0, 0, map.width, map.height); c.globalAlpha = 1; }
   drawRadar(c);
   const ppn = pxPerNm();
   if (view.half > 400) {              // the globe's edge and a 15° graticule
@@ -925,9 +928,9 @@ function drawMap() {
     const drawRwy = L.runways && close && rw.length && ppn > 6 * d;
     if (drawRwy) for (const r of rw) {
       const p = proj(r[2], r[3]), q = proj(r[4], r[5]);
-      c.strokeStyle = kd === 'L' || kd === 'M' ? COL.rwy : '#555'; c.lineWidth = Math.max(1.5 * d, r[6] / 6076.12 * ppn); c.lineCap = 'butt';
+      c.strokeStyle = mixCol(kd === 'L' || kd === 'M' ? COL.rwy : '#555', ASDE.rwy, ak); c.lineWidth = Math.max(1.5 * d, r[6] / 6076.12 * ppn); c.lineCap = 'butt';
       c.beginPath(); c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); c.stroke();
-      if (ppn > 120 * d) { c.fillStyle = '#5a5a5a'; c.font = FONT(9); c.fillText(r[0], p[0] + 4*d, p[1] + 10*d); c.fillText(r[1], q[0] + 4*d, q[1] + 10*d); c.font = FONT(10); }
+      if (ppn > 120 * d) { c.fillStyle = mixCol('#5a5a5a', ASDE.txt, ak); c.font = FONT(9); c.fillText(r[0], p[0] + 4*d, p[1] + 10*d); c.fillText(r[1], q[0] + 4*d, q[1] + 10*d); c.font = FONT(10); }
     } else if (view.half > 400) { c.strokeStyle = '#3a3a3a'; c.lineWidth = d; c.strokeRect(x - 1.5*d, y - 1.5*d, 3*d, 3*d); }
     else { c.strokeStyle = kd === 'L' ? COL.apt : COL.aptDim; c.lineWidth = d; c.strokeRect(x - 2*d, y - 2*d, 4*d, 4*d); }
     const label = kd === 'L' ? view.half < 1200 : kd === 'M' ? view.half < 150 : view.half < 25;
@@ -1042,29 +1045,48 @@ function polyFill(c, g, col) {
   for (const [la, lo] of g) { const [x, y, z] = proj(la, lo); if (z < 0) return; n++ ? c.lineTo(x, y) : c.moveTo(x, y); }
   c.closePath(); c.fillStyle = col; c.fill();
 }
-function drawGround(c) {
-  const d = dpr(), ppn = pxPerNm(), vn = viewNm() + 3;
+// the ground maps in view (not the ones an FAA diagram is drawn over)
+function groundsShown() {
+  const vn = viewNm() + 3, out = [];
   for (const [id, g] of ground) {
     if (typeof g !== 'object') continue;
     const a = areaAps.get(id) || (home && home[0] === id ? home : apt && apt[0] === id ? apt : null); if (a && gc(view.lat, view.lon, a[5], a[6]) > vn) continue;
     if (L.diagram && diagShown(id)) continue;             // its FAA diagram is drawn instead
-    for (const p of g.ap) polyFill(c, p, '#121212');
-    for (const [, p] of g.tm) polyFill(c, p, '#242424');
+    out.push(g);
+  }
+  return out;
+}
+// close in on a ground map the scope takes an ASDE-X look: a grey field, navy taxiways and aprons, blue buildings, black runways,
+// white aircraft. 1 from 2 nm in, fading back to the black scope by 4 nm; not over a street map or satellite basemap
+const ASDE = { field:'#4d4d4d', ap:'#1b2c66', tw:'#1b2c66', tl:'#1b2c66', tm:'#2b4f93', rwy:'#000000', txt:'#c8c8c8', pp:'#6d86c4', gnd:'#ffffff', hist:'#5ac8fa' };
+function asdeK() { return L.taxi && !BASEMAPS[L.basemap] && view.half < 4 && groundsShown().length ? Math.min(1, (4 - view.half) / 2) : 0; }
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+function mixCol(a, b, k) {                                // #rrggbb a to b, k from 0 to 1
+  if (!k) return a; if (k >= 1) return b;
+  const p = hexRgb(a), q = hexRgb(b); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * k).toString(16).padStart(2, '0')).join('');
+}
+function drawGround(c) {
+  const d = dpr(), ppn = pxPerNm(), k = asdeK();
+  for (const g of groundsShown()) {
+    for (const p of g.ap) polyFill(c, p, mixCol('#121212', ASDE.ap, k));
     const tw = Math.max(1.5 * d, 23 / 1852 * ppn), tl = Math.max(1 * d, 12 / 1852 * ppn);
-    for (const [, p] of g.tl) geoLine(c, p, '#262626', null, tl / d);
-    for (const [, p] of g.tw) geoLine(c, p, '#363636', null, tw / d);
+    c.lineCap = c.lineJoin = 'round';
+    for (const [, p] of g.tl) geoLine(c, p, mixCol('#262626', ASDE.tl, k), null, tl / d);
+    for (const [, p] of g.tw) geoLine(c, p, mixCol('#363636', ASDE.tw, k), null, tw / d);
+    c.lineCap = 'butt'; c.lineJoin = 'miter';
+    for (const [, p] of g.tm) polyFill(c, p, mixCol('#242424', ASDE.tm, k));   // buildings over the pavement
     for (const p of g.hp) geoLine(c, p, '#7a6528', null, Math.max(1.5, 4 / 1852 * ppn / d));
     if (L.taxinames && view.half < 1.6) { // taxiway letters, once per letter per ~400 m
-      c.font = FONT(view.half < 0.8 ? 10 : 9); c.fillStyle = '#7a7a7a'; c.textAlign = 'center'; const placed = [];
+      c.font = FONT(view.half < 0.8 ? 10 : 9); c.fillStyle = mixCol('#7a7a7a', ASDE.txt, k); c.textAlign = 'center'; const placed = [];
       for (const [ref, p] of g.tw) { if (!ref || ref.length > 6) continue;
         const m = p[Math.floor(p.length / 2)], [x, y, z] = proj(m[0], m[1]); if (z < 0 || x < 0 || y < 0 || x > P0.w || y > P0.h) continue;
         if (placed.some(q => q[0] === ref && Math.hypot(q[1] - x, q[2] - y) < 0.2 * ppn) || placed.some(q => Math.hypot(q[1] - x, q[2] - y) < 14 * d)) continue;
         placed.push([ref, x, y]); c.fillText(ref, x, y + 3 * d); }
       c.textAlign = 'left';
     }
-    if (L.gatenames && view.half < 1.6) { c.font = FONT(9); c.fillStyle = '#5a5a5a';
+    if (L.gatenames && view.half < 1.6) { c.font = FONT(9); c.fillStyle = mixCol('#5a5a5a', ASDE.txt, k);
       const seen = new Set(); for (const [n, p] of g.tm) { if (!n || seen.has(n)) continue; seen.add(n); let la = 0, lo = 0; for (const q of p) { la += q[0]; lo += q[1]; } const [x, y, z] = proj(la / p.length, lo / p.length); if (z > 0) { c.textAlign = 'center'; c.fillText(n, x, y); c.textAlign = 'left'; } } }
-    if (view.half < 0.7) { c.font = FONT(8); c.fillStyle = '#4a4a4a';
+    if (view.half < 0.7) { c.font = FONT(8); c.fillStyle = mixCol('#4a4a4a', ASDE.pp, k);
       for (const [ref, la, lo] of g.pp) { const [x, y, z] = proj(la, lo); if (z < 0 || x < 0 || y < 0 || x > P0.w || y > P0.h) continue; c.fillRect(x - d, y - d, 2 * d, 2 * d); if (ref && L.gatenames) c.fillText(ref, x + 3 * d, y + 3 * d); } }
   }
 }
@@ -1417,6 +1439,7 @@ function drawAircraft() {
   const d = dpr(), ppn = pxPerNm(), far = view.half > 300 || worldShown(), now = performance.now();
   drawn = [];
   if (!S) return;
+  const ak = asdeK(), gndCol = mixCol(COL.gnd, ASDE.gnd, ak), gndHist = mixCol(COL.hist, ASDE.hist, ak);   // ASDE-X look: white on the grey
   const fOn = fltOn();   // ARR / DEP filter on: only its arrivals / departures are tagged, and always (any zoom, no declutter)
   const pri = a => (a.id === sel || a.id === hover || (follow && follow.id === a.id) || a.emer || lsOn(a.cs) ? 4 : tagWas.has(a.id) ? 2 : 0) + (matches(a) ? 1 : 0);   // the filtered-out ones' short tags after the rest
   for (const a of S.aircraft.slice().sort((p, q) => pri(q) - pri(p))) {
@@ -1432,7 +1455,7 @@ function drawAircraft() {
     const lines = !out || L.fltrails;                         // with its trail and track line unless that layer is off
     if (lines && L.trails && !SITE.no_history && !far && (!a.ground || view.half <= 6)) for (const [i, q] of trailDots(a, la, lo).entries()) {
       const [hx, hy, hz] = proj(q[0], q[1]); if (hz < 0) continue;
-      ctx.globalAlpha = (0.25 + i * 0.12) * oa; ctx.fillStyle = COL.hist; ctx.beginPath(); ctx.arc(hx, hy, (a.ground ? 1.6 : 2.4) * d, 0, 7); ctx.fill();
+      ctx.globalAlpha = (0.25 + i * 0.12) * oa; ctx.fillStyle = a.ground ? gndHist : COL.hist; ctx.beginPath(); ctx.arc(hx, hy, (a.ground ? 1.6 : 2.4) * d, 0, 7); ctx.fill();
     }
     ctx.globalAlpha = oa;
     if (lines && L.ptl && !a.ground && a.gs > 30 && ppn * a.gs / 60 > 4 * d) {      // one minute ahead
@@ -1451,7 +1474,7 @@ function drawAircraft() {
     if (!out && cst) { ctx.strokeStyle = emer ? COL.alert : isSel ? COL.sel : COL.dbDim; ctx.lineWidth = 1.2 * d;
       ctx.beginPath(); ctx.arc(px, py, (far ? 2 : 3) * d, 0, 7); ctx.stroke(); }
     else if (!out) {                          // (TAGS on one filtered out: its grey dot is drawn, the data block follows in dim green)
-    ctx.fillStyle = emer ? COL.alert : talk ? COL.sel : a.ps && !blend ? (isSel ? COL.sel : a.ps[1]) : a.ground ? COL.gnd : isSel ? COL.sel : blend ? COL.dbDim : far ? COL.db : '#d0d0d0';
+    ctx.fillStyle = emer ? COL.alert : talk ? COL.sel : a.ps && !blend ? (isSel ? COL.sel : a.ps[1]) : a.ground ? gndCol : isSel ? COL.sel : blend ? COL.dbDim : far ? COL.db : '#d0d0d0';
     if (a.ps && !blend && !far) {        // a.ps [letter, colour]: the STARS position symbol (the controlling position) instead of the dot
       ctx.font = FONT(TAG(a.ground ? 9 : 11)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(a.ps[0], px, py + .5*d);
       ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
@@ -1958,7 +1981,7 @@ function frame() {
     if (!s.cv.width || !s.cv.height || !s.el.offsetWidth) continue;
     use(s); setFrame();
     const key = [view.lat.toFixed(5), view.lon.toFixed(5), view.half.toFixed(4), cv.width, cv.height, !!LINES, !!CENTERS, !!AIRSPACE, MAJOR.length, areaAps.size, procs.size, groundGen, atcGen, JSON.stringify(L), procSel && procSel.join(), home && home[0], apt && apt[0], S && S.center && S.center.join(), S && S.nm].join();
-    if (key !== s.key) { s.key = key; drawMap(); }
+    if (key !== s.key) { s.key = key; drawMap(); const g = asdeK() > .5; s.el.classList.toggle('asde', g); if (s === scopes.filter(t => t.el.offsetWidth).pop()) $('flt').classList.toggle('asde', g); }
     ctx.drawImage(map, 0, 0);
     tagReset(s); drawWx(); drawWorld(); drawBoats(); drawFlight(); fhDraw(); drawAircraft(); tagDone(s); if (measure && measure.s === s) drawMeasure();
     s.drawn = drawn;
