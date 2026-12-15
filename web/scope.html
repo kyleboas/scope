@@ -2691,6 +2691,16 @@ async function loadProcs(lat, lon, nm, want) {
   } catch (e) {}
 }
 function schedule(ms) { clearTimeout(pollT); pollT = setTimeout(poll, ms); }
+// the traffic area asked for, on a fixed grid (the same as livescope's area cache), so everyone looking at about the same place
+// asks the same URL and Cloudflare answers most of them from its cache. The radius covers the moved centre, so the asked
+// area still holds the whole one wanted.
+const LIVE_GRID = [[15, 0.05], [30, 0.1], [60, 0.2], [90, 0.25], [120, 0.4], [180, 0.5], [250, 1]];   // [radius nm, grid step °]: livescope's adsb.AREAS
+function liveGrid(la, lo, n) {
+  const [b, st] = LIVE_GRID.find(([b, st]) => n + st * 60 * 0.71 <= b) || LIVE_GRID[LIVE_GRID.length - 1];
+  const g = v => Math.round(v / st) * st;
+  const lat = Math.max(-89, Math.min(89, g(la))), lon = ((g(lo) + 540) % 360) - 180;
+  return `lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}&nm=${b}`;
+}
 async function poll() {
   if (polling) { pollAgain = true; return; }
   if (SITE.idle_min && (document.hidden || idle())) return schedule(1000);
@@ -2709,7 +2719,7 @@ async function poll() {
     // a split scope showing somewhere past that (its own airport, or panned away): its area is asked too, and merged in
     const more = eachScope(o => o !== scopes[0] && viewNm() <= MAX_LIVE_NM * 1.05 && gc(view.lat, view.lon, la0, lo0) + viewNm() > nm0
       ? [view.lat, view.lon, Math.max(10, Math.min(250, viewNm() * 1.05))] : null).filter(Boolean);
-    const live = (la, lo, n) => fetch(`/api/live?${srvQ()}lat=${la.toFixed(3)}&lon=${lo.toFixed(3)}&nm=${n.toFixed(0)}`).then(r => r.json());
+    const live = (la, lo, n) => fetch(`/api/live?${srvQ()}${liveGrid(la, lo, n)}`).then(r => r.json());
     const [s, ...ex] = await Promise.all([live(la0, lo0, nm0), ...more.map(m => live(...m).catch(() => null))]);
     s.areas = [[la0, lo0, nm0]];
     if (s.ok) for (const [i, x] of ex.entries()) { if (!x || !x.ok) continue; s.areas.push(more[i]);

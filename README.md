@@ -29,6 +29,11 @@ Environment: `SCOPE_GROUND_DIR` moves the ground-map cache (default `livedata/gr
 for example when the server runs as a user that can't write here. The FAA airport diagram cache goes in its `diagrams/`
 (or `SCOPE_DIAGRAM_DIR`; default `livedata/diagrams/`).
 
+Behind Cloudflare: traffic (`/api/live`) is sent with `s-maxage=2` and the worldwide picture (`/api/live/world`)
+with `s-maxage=5`, and the page asks for traffic on a fixed grid of areas, so everyone watching about the same place
+asks the same URL. Cloudflare doesn't cache JSON by default: a Cache Rule for those two paths (eligible for cache,
+edge TTL from the origin's Cache-Control) lets it answer most polls itself.
+
 ## Writing a site
 
 A site is a directory (normally its own repo) with `site.py`. The server puts scope and the site's
