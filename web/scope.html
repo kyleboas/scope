@@ -2482,8 +2482,8 @@ function showRes() {
 function pick(a) {
   $('q').value = ''; $('q').blur(); $('res').style.display = 'none';
   if (!a.ac) return setHome(a, true, a[8] === 'S' || a[8] === 'W' ? 10 : 40);
-  // an aircraft: centre on it and select it (once the live feed there has it, if it isn't in this one)
-  view.lat = a.lat; view.lon = a.lon; if (view.half > 60) view.half = 40;
+  // an aircraft: centre on it, at the same zoom, and select it (once the live feed has it, if it isn't in this one)
+  view.lat = a.lat; view.lon = a.lon; wantAt = { id: a.id, lat: a.lat, lon: a.lon };
   if (S && S.aircraft.some(o => o.id === a.id)) { wantSel = null; select(a.id); } else wantSel = a.id;
   viewChanged(true);
 }
@@ -2814,7 +2814,7 @@ function atcInit() {
       if ((cgo || cac) && small.matches) { $('atcp').hidden = true; $('atcBtn').classList.remove('on'); }
       if (cgo) { centerGo(c); return; }
       if (cac) { const r = (centerTraffic(c) || []).find(x => String(x.id) === cac.dataset.cac); if (!r) return;
-        ctrHi = c.area; view.lat = r.lat; view.lon = r.lon; if (view.half > 120) view.half = 60; wantSel = r.id; viewChanged(true); return; }
+        ctrHi = c.area; view.lat = r.lat; view.lon = r.lon; wantSel = r.id; wantAt = { id: r.id, lat: r.lat, lon: r.lon }; viewChanged(true); return; }
       const k = 'ctr:' + c.key; atcOpenAp = atcOpenAp === k ? null : k;
       if (atcOpenAp && !WORLD) { worldFetchT = 0; loadWorld(); }
       atcPanel(); return;
@@ -2827,7 +2827,7 @@ function atcInit() {
     if (ac) {
       const r = o.inbound.find(x => x.id === ac.dataset.ac); if (!r) return;
       if (o.ap && (!home || home[0] !== o.ap[0])) setHome(o.ap, false);
-      view.lat = r.lat; view.lon = r.lon; if (view.half > 120) view.half = 60;
+      view.lat = r.lat; view.lon = r.lon; wantAt = { id: r.id, lat: r.lat, lon: r.lon };
       wantSel = r.id; viewChanged(true); return;
     }
     atcOpenAp = atcOpenAp === o.icao ? null : o.icao; atcPanel();
