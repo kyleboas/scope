@@ -537,7 +537,7 @@ function aptPicker(s) {
   const search = async () => {
     const v = q.value.trim(), my = ++gen; idx = 0;
     if (!v) { list = s.apt ? ['follow'] : []; show(); return; }
-    let aps = []; try { aps = await (await fetch('/api/live/search?q=' + encodeURIComponent(v))).json(); } catch (e) {}
+    let aps = await searchApts(v);
     if (my !== gen) return;
     if (SITE.airports) aps = aps.filter(a => SITE.airports.includes(a[0]));
     const nv = norm(v), exact = aps.filter(a => norm(a[0]) === nv || norm(a[1]) === nv);
@@ -2645,21 +2645,30 @@ function acMatches(q) {
   }
   return out.sort((x, y) => x.r - y.r || String(x.cs).localeCompare(String(y.cs))).slice(0, 12);
 }
-let searchWorldT = 0;
+let searchWorldT = 0, shownQ = '';
+const aptCache = new Map();                         // query -> airports: typing back over a query, or a split scope's box, doesn't ask again
+async function searchApts(q) {
+  const k = q.toUpperCase(); if (aptCache.has(k)) return aptCache.get(k);
+  const aps = await fetch('/api/live/search?q=' + encodeURIComponent(q)).then(r => r.json()).catch(() => null);
+  if (!aps) return [];
+  if (aptCache.size > 200) aptCache.clear();
+  aptCache.set(k, aps); return aps;
+}
 async function search() {
   const q = $('q').value.trim(); if (!q) { $('res').style.display = 'none'; return; }
-  // the worldwide snapshot only loads zoomed out: fetch it for a search too (at most once a minute)
+  // the worldwide snapshot only loads zoomed out: fetch it for a search too (at most once a minute), but don't wait on it
+  // (a few hundred kB): the results show now, and again with its aircraft once it's in
   const wantWorld = has('world') && !RP && (!WORLD || Date.now() / 1000 - WORLD.t > 120) && Date.now() - searchWorldT > 60000;
-  if (wantWorld) searchWorldT = Date.now();
-  let [aps] = await Promise.all([
-    fetch('/api/live/search?q=' + encodeURIComponent(q)).then(r => r.json()).catch(() => []),
-    wantWorld ? fetch(`/api/live/world?${srvQ()}`).then(r => r.json()).then(j => { if (j.ok) { WORLD = j; worldPtsT = 0; } }).catch(() => {}) : null]);
+  if (wantWorld) { searchWorldT = Date.now();
+    fetch(`/api/live/world?${srvQ()}`).then(r => r.json()).then(j => { if (j.ok) { WORLD = j; worldPtsT = 0; if ($('q').value.trim() && document.activeElement === $('q')) search(); } }).catch(() => {}); }
+  let aps = await searchApts(q);
   if ($('q').value.trim() !== q) return;          // typed on meanwhile: that search shows instead
   if (SITE.airports) aps = aps.filter(a => SITE.airports.includes(a[0]));
   const acs = acMatches(q), exact = aps.filter(a => norm(a[0]) === norm(q) || norm(a[1]) === norm(q));
   // an exact airport code first, then aircraft (the closest matches first), then the other airports
+  const was = shownQ === q && $('res').style.display === 'block' && sRes[sIdx]; shownQ = q;   // the same query again (the snapshot came in): the pick stays
   sRes = [...exact, ...acs.filter(a => a.r === 0), ...acs.filter(a => a.r > 0).slice(0, exact.length || aps.length ? 6 : 12), ...aps.filter(a => !exact.includes(a))];
-  sIdx = 0; showRes();
+  sIdx = Math.max(0, was ? sRes.findIndex(a => a.ac ? a.id === was.id : a[0] === was[0]) : 0); showRes();
 }
 function showRes() {
   const box = $('res');

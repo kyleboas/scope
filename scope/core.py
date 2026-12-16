@@ -2,7 +2,9 @@
 procedures (FAA CIFP) and airport ground maps (OpenStreetMap). Every site (livescope, infinitescope, ...) uses these;
 a site's own traffic code lives in its own repo.
 """
+import bisect
 import gzip
+import heapq
 import json
 import math
 import os
@@ -51,6 +53,7 @@ class Airports:
                     r[7:] = [ends.get(r[0]), ends.get(r[1])]
         self.major = [a[:9] for a in self.all if a[8] in "LM"]
         self.by_id = {a[0].upper(): a for a in self.all}
+        self.index()
 
     def area(self, lat, lon, nm):
         nm = min(nm, 150)
@@ -69,24 +72,55 @@ class Airports:
     def one(self, ident):
         return self.by_id.get(ident.strip().upper())
 
-    def search(self, q):
-        q = q.strip().upper()
+    def index(self):
+        """What search() looks in, built once: the codes, the idents sorted (a prefix is a bisect range) and the
+        names and cities of each kind in one string (a substring is str.find), so a search is a few C-speed passes
+        instead of a Python loop over 50,000 airports (which took seconds on a busy server for a one-letter query)."""
+        self.codes, self.kinds = {}, {}
+        for i, a in enumerate(self.all):
+            for c in {a[0].upper(), (a[1] or "").upper()} - {""}:
+                self.codes.setdefault(c, []).append(i)
+        for k in "LMSW":
+            idx = [i for i, a in enumerate(self.all) if a[8] == k]
+            ids = sorted((self.all[i][0].upper(), i) for i in idx)
+            starts, parts, n = [], [], 0
+            for i in idx:
+                t = self.all[i][2].upper() + "\x01" + (self.all[i][3] or "").upper() + "\x00"
+                starts.append(n)
+                parts.append(t)
+                n += len(t)
+            self.kinds[k] = ([t[0] for t in ids], [t[1] for t in ids], "".join(parts), starts, idx)
+
+    def search(self, q, n=15):
+        """Airports by code or name, best first: an exact ident or IATA code, then idents starting with it, then
+        names or cities holding it; each of those large ones first, in the airports' own order."""
+        q = q.strip().upper().replace("\x00", "").replace("\x01", "")
         if not q:
             return []
-        rank = []
-        for a in self.all:
-            ident, iata, name, city = a[0].upper(), (a[1] or "").upper(), a[2].upper(), (a[3] or "").upper()
-            if q in (ident, iata):
-                r = 0
-            elif ident.startswith(q):
-                r = 1
-            elif q in name or q in city:
-                r = 2
-            else:
-                continue
-            rank.append((r, "LMSW".index(a[8]), a))
-        rank.sort(key=lambda t: t[:2])
-        return [a[:9] for _, _, a in rank[:15]]
+        kind = lambda i: "LMSW".index(self.all[i][8])   # noqa: E731
+        out = sorted(self.codes.get(q, []), key=lambda i: (kind(i), i))[:n]
+        seen = set(out)
+        for k in "LMSW":                                # idents starting with it
+            if len(out) >= n:
+                break
+            ids, pos, _, _, _ = self.kinds[k]
+            lo = bisect.bisect_left(ids, q)
+            hi = bisect.bisect_left(ids, q + "\uffff", lo)
+            out += heapq.nsmallest(n - len(out), (i for i in pos[lo:hi] if i not in seen))
+            seen.update(out)
+        for k in "LMSW":                                # names and cities holding it
+            _, _, text, starts, idx = self.kinds[k]
+            at = 0
+            while len(out) < n:
+                at = text.find(q, at)
+                if at < 0:
+                    break
+                j = bisect.bisect_right(starts, at) - 1
+                at = starts[j + 1] if j + 1 < len(starts) else len(text)
+                if idx[j] not in seen:
+                    seen.add(idx[j])
+                    out.append(idx[j])
+        return [self.all[i][:9] for i in out]
 
 
 
