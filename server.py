@@ -152,9 +152,6 @@ class Handler(BaseHTTPRequestHandler):
             if gz is None:
                 return self.send(200, {"state": state})
             return self.send(200, gzip.decompress(gz), gz=gz, cache="max-age=86400")   # the browser keeps it a day
-        if path == "/api/live/diagram":
-            pdf, state = DIAGRAMS.get(s("id"))
-            return self.send(200, pdf, "application/pdf") if pdf else self.send(200, {"state": state})
         if path == "/api/live/charts":
             cyc, charts = DIAGRAMS.charts(s("id"))
             return self.send(200, {"cycle": cyc, "base": DIAGRAMS.BASE, "charts": charts} if cyc else {"state": charts})

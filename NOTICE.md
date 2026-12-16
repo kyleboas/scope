@@ -22,9 +22,8 @@ feeds are in that site's NOTICE):
 - **Aircraft types and address countries** (`livedata/aircraft.json`, from `tools/build_aircraft.py`): ICAO type designators
   (ICAO Doc 8643) as compiled by tar1090-db (<https://github.com/wiedehopf/tar1090-db>), and the ICAO 24-bit address blocks by
   country (ICAO Annex 10 Vol III) as listed by tar1090 (<https://github.com/wiedehopf/tar1090>).
-- **Airport diagrams** are the FAA's (d-TPP, U.S. Government work, public domain), fetched at run time from aeronav.faa.gov
-  and cached for the cycle. Not for navigation. They're drawn in the page with **pdf.js** (Mozilla, Apache License 2.0,
-  <https://github.com/mozilla/pdf.js>), loaded from jsDelivr.
+- **FAA charts** (airport diagrams and procedures) are the FAA's (d-TPP, U.S. Government work, public domain), linked on
+  aeronav.faa.gov; the cycle's index is fetched at run time and cached for the cycle. Not for navigation.
 - **ATIS** is from atis.info (FAA D-ATIS); **METARs**, and the weather layers' **SIGMETs, G-AIRMETs, CWAs and PIREPs**,
   from aviationweather.gov (NOAA/NWS Aviation Weather Center; US government data, not for navigation).
 - **Map background** (the MAP button: a street map) is OpenStreetMap's standard tiles (map data © OpenStreetMap contributors,

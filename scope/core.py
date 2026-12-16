@@ -207,9 +207,8 @@ class Ground:
 
 
 class Diagrams:
-    """FAA airport diagrams (d-TPP, U.S. Government work): the current cycle's PDF for an airport, from aeronav.faa.gov (which
-    sends no CORS headers, so the page gets them through here). The cycle's index (its d-TPP metafile, 16 MB) is read once a
-    cycle in the background; the PDFs are kept on disk until the cycle ends. The page places the diagram on the map itself."""
+    """FAA charts (d-TPP, U.S. Government work): the current cycle's list of an airport's charts, the PDFs linked straight to
+    aeronav.faa.gov. The cycle's index (its d-TPP metafile, 16 MB) is read once a cycle in the background and kept on disk."""
     BASE = "https://aeronav.faa.gov/d-tpp/"
     EPOCH = (2026, 10, 29)            # cycle 2611 took effect on this day at 0901Z; they run 28 days
 
@@ -253,7 +252,7 @@ class Diagrams:
                 with open(path + ".tmp", "w") as f:
                     json.dump(index, f)
                 os.replace(path + ".tmp", path)
-                for n in os.listdir(self.dir):                  # earlier cycles' index and PDFs
+                for n in os.listdir(self.dir):                  # earlier cycles' index (and PDFs cached before)
                     if n not in (cyc, cyc + ".charts.json"):
                         p = os.path.join(self.dir, n)
                         shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else os.remove(p)
@@ -278,31 +277,6 @@ class Diagrams:
                 if self.cyc is None or self.loading:
                     return None, "pending" if self.loading else "failed"
             return self.cyc, self.index.get(ident, [])
-
-    def get(self, ident):
-        """(pdf bytes, None), or (None, state): pending (reading the cycle's index), none (no diagram), failed"""
-        cyc, charts = self.charts(ident)
-        if cyc is None:
-            return None, charts
-        name = next((c[2] for c in charts if c[0] == "APD"), None)
-        if not name or not name.upper().endswith(".PDF") or "/" in name:
-            return None, "none"
-        path = os.path.join(self.dir, cyc, name)
-        if not os.path.exists(path):
-            try:
-                req = urllib.request.Request(f"{self.BASE}{cyc}/{name}", headers={"User-Agent": "scope/1 (+https://github.com/kyleboas/scope)"})
-                with urllib.request.urlopen(req, timeout=30) as r:
-                    body = r.read()
-                if not body.startswith(b"%PDF"):
-                    return None, "failed"
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                with open(path + ".tmp", "wb") as f:
-                    f.write(body)
-                os.replace(path + ".tmp", path)
-            except Exception:  # noqa: BLE001
-                return None, "failed"
-        with open(path, "rb") as f:
-            return f.read(), None
 
 
 class Procs:
