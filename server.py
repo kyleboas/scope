@@ -6,6 +6,7 @@ A site is its own repo (a directory with site.py) that gives its name, links and
 everything else is shared (scope/, web/scope.html). Site code can import its own modules and scope's.
 """
 import argparse
+import gc
 import gzip
 import hashlib
 import html
@@ -14,6 +15,7 @@ import json
 import os
 import sys
 import threading
+import time
 from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
@@ -43,6 +45,79 @@ def encoded(obj):
         while len(ENCODED) > 64:
             ENCODED.popitem(last=False)
     return body, gz
+
+
+ETAGS, ETAG_LOCK = OrderedDict(), threading.Lock()        # id(body) -> (body, etag), as encoded() keeps its answers
+
+
+def etag_of(body):
+    """a quoted ETag for a response body, hashed once per body object (a provider that keeps its body hands back the same one)"""
+    with ETAG_LOCK:
+        hit = ETAGS.get(id(body))
+        if hit and hit[0] is body:
+            return hit[1]
+    tag = '"%s"' % hashlib.sha1(body).hexdigest()[:16]
+    with ETAG_LOCK:
+        ETAGS[id(body)] = (body, tag)
+        while len(ETAGS) > 8:
+            ETAGS.popitem(last=False)
+    return tag
+
+
+# ---------------------------------------------------------------- stall diagnostics
+# The site sometimes stops answering for 5-15 s, even the page itself. These log a line (to the journal) only when
+# something is off, so the next stall can be matched to what the process was doing: the heartbeat waking late (the
+# whole process stalled: GIL, swapping, CPU starved), a slow garbage collection, a slow request, or many connections.
+SLOW_REQ_S, LATE_S, SLOW_GC_S, MANY_THREADS = 2.0, 1.0, 0.2, 200
+DIAG = {"on": False, "gc": {}, "many": False}
+
+
+def diag(msg):
+    print(f"{SITE.get('name', 'scope')}: {msg}", flush=True)
+
+
+def rss_mb():
+    """the process's memory now (Linux), else its peak"""
+    try:
+        with open("/proc/self/status") as f:
+            for line in f:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1]) // 1024
+    except OSError:
+        pass
+    import resource
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return peak // (1 << 20) if sys.platform == "darwin" else peak // 1024     # bytes on macOS, KB on Linux
+
+
+def on_gc(phase, info):
+    gen = info.get("generation")
+    if phase == "start":
+        DIAG["gc"][gen] = time.perf_counter()
+    elif gen in DIAG["gc"]:
+        dt = time.perf_counter() - DIAG["gc"].pop(gen)
+        if dt > SLOW_GC_S:
+            diag(f"slow gc: generation {gen} took {dt * 1000:.0f} ms, {info.get('collected')} collected, rss {rss_mb()} MB")
+
+
+def heartbeat():
+    tick, last = 0.25, time.monotonic()
+    while True:
+        time.sleep(tick)
+        now = time.monotonic()
+        if now - last - tick > LATE_S:
+            diag(f"stall: heartbeat woke {now - last - tick:.1f} s late, rss {rss_mb()} MB, gc counts {gc.get_count()}, "
+                 f"{threading.active_count()} threads")
+        last = now
+
+
+def diagnostics():
+    """start the stall diagnostics (once; main() does, a server that serves a site in its own process may too)"""
+    if DIAG["on"]:
+        return
+    DIAG["on"] = True
+    gc.callbacks.append(on_gc)
+    threading.Thread(target=heartbeat, name="scope-heartbeat", daemon=True).start()
 
 
 def load(site_dir):
@@ -106,10 +181,21 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        t0 = time.monotonic()
         try:
             self.get()
         except (ValueError, KeyError):
             self.send(400, {"error": "bad request"})
+        finally:
+            dt = time.monotonic() - t0
+            if dt > SLOW_REQ_S:            # includes sending it, so a slow client counts too
+                diag(f"slow request: {self.path.partition('?')[0][:80]} took {dt:.1f} s, {threading.active_count()} threads")
+            n = threading.active_count()   # a thread per connection: many at once means requests are piling up
+            if n > MANY_THREADS and not DIAG["many"]:
+                DIAG["many"] = True
+                diag(f"{n} threads (one per open connection), rss {rss_mb()} MB")
+            elif n < MANY_THREADS // 2:
+                DIAG["many"] = False
 
     def get(self):
         path, _, qs = self.path.partition("?")
@@ -158,14 +244,32 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/live/atis" and P.get("atis"):
             return self.send(200, P["atis"].get(s("id"), **kw))
         if path == "/api/live/world" and P.get("world"):
+            # the page asks every half minute but the snapshot changes less often: the browser asks whether it changed (a 304, a few
+            # bytes, when not) instead of downloading the whole world again
             body, gz = P["world"].get(**kw)
-            return self.send(200, body, gz=gz, cache=f"public, max-age=0, s-maxage={EDGE_S['world']}")
+            etag, cache = etag_of(body), f"public, max-age=0, s-maxage={EDGE_S['world']}"
+            if etag in (self.headers.get("If-None-Match") or ""):
+                self.send_response(304)
+                self.send_header("ETag", etag)
+                self.send_header("Cache-Control", cache)
+                self.send_header("Vary", "Accept-Encoding")
+                self.end_headers()
+                return
+            return self.send(200, body, gz=gz, cache=cache, etag=etag)
         if path == "/api/live/routes" and P.get("routes"):
             return self.send(200, P["routes"].get(s("cs", 2000).split(",")[:80]))
         name = path[len("/api/live/"):] if path.startswith("/api/live/") else ""
         if name in P.get("endpoints", {}):                 # a site's own endpoints (infinitescope: servers, atc, flight)
             return self.send(200, P["endpoints"][name](s))
         self.send(404, {"error": "not found"})
+
+
+class Server(ThreadingHTTPServer):
+    # connections waiting to be accepted: socketserver's default is 5, and every request is a new connection (HTTP/1.0), so a
+    # burst (a page load asks for several files at once, times every visitor) past that is dropped by the kernel and the
+    # other end (Cloudflare's tunnel) only tries again 1, 3, 7 s later: a stall that looks like the server hanging, though it
+    # never saw the request (macOS refuses them outright: 210 quick connections failed here with 5, not with 128)
+    request_queue_size = 128
 
 
 def main():
@@ -175,9 +279,10 @@ def main():
     ap.add_argument("--host", default="127.0.0.1")
     args = ap.parse_args()
     load(args.site)
+    diagnostics()
     port = args.port or SITE.get("port", 8799)
-    srv = ThreadingHTTPServer((args.host, port), Handler)
-    print(f"{SITE['name']}: http://{'localhost' if args.host in ('127.0.0.1', '0.0.0.0') else args.host}:{port}")
+    srv = Server((args.host, port), Handler)
+    print(f"{SITE['name']}: http://{'localhost' if args.host in ('127.0.0.1', '0.0.0.0') else args.host}:{port}", flush=True)
     srv.serve_forever()
 
 

@@ -436,10 +436,10 @@ const MAX_LIVE_NM = 250, HALF_MIN = 0.05, HALF_GLOBE = R_NM * 1.12;
 // scope tiles (one, big + small, even split, as on atcscope): each has its own canvas, view and layers;
 // use(s) points cv / ctx / map / view / drawn / L at one of them. Outside drawing and input handlers they
 // point at the main scope, which also drives the feed, the URL and the list.
-let cv, ctx, map, mctx, view, L, apt = null, mapKey = '', drawn = [];   // apt: the scope's own airport (a split scope's), else null
+let cur, cv, ctx, map, mctx, view, L, apt = null, mapKey = '', drawn = [];   // apt: the scope's own airport (a split scope's), else null
 const scopes = [];
 let active = null;                     // the scope the pointer was last in (keyboard zoom)
-function use(s) { cv = s.cv; ctx = s.ctx; map = s.map; mctx = s.mctx; view = s.view; L = s.L; apt = s.apt || null; drawn = s.drawn; }
+function use(s) { cur = s; cv = s.cv; ctx = s.ctx; map = s.map; mctx = s.mctx; view = s.view; L = s.L; apt = s.apt || null; drawn = s.drawn; }
 const mineApt = id => !!((home && home[0] === id) || (apt && apt[0] === id));   // the picked airport, or this scope's own
 const ICO = { layers:'<path d="M12 4L4 8l8 4l8-4zm-8 8l8 4l8-4M4 16l8 4l8-4"/>', one:'<path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
               big:'<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm11-2v16"/>', even:'<path d="M3 4a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zm9-1v18"/>' };
@@ -474,7 +474,7 @@ function makeScope(v) {
   dimSubs();
   lp.addEventListener('click', e => { const b = e.target.closest('[data-tsz]'); if (b) setTagPx(+b.dataset.tsz ? tagSize() + +b.dataset.tsz : null);
     const o = e.target.closest('[data-oth]'); if (o) setOthPct(+o.dataset.oth ? othPct + +o.dataset.oth : OTH_PCT); });
-  lp.addEventListener('change', e => { s.L[e.target.dataset.l] = e.target.checked; s.key = ''; dimSubs(); worldPtsT = 0; loadWorld(); loadGround(); loadCenters(); loadAirspace(); if (e.target.dataset.l === 'boats') { boatsT = 0; loadBoats(); } if (WX_KEYS.includes(e.target.dataset.l)) { loadWx(); wxClose(); } if (e.target.dataset.l === 'radar') loadRadar(); if (!n && e.target.dataset.l === 'allproc') renderCard();
+  lp.addEventListener('change', e => { s.L[e.target.dataset.l] = e.target.checked; s.key = ''; dimSubs(); worldGen++; loadWorld(); loadGround(); loadCenters(); loadAirspace(); if (e.target.dataset.l === 'boats') { boatsT = 0; loadBoats(); } if (WX_KEYS.includes(e.target.dataset.l)) { loadWx(); wxClose(); } if (e.target.dataset.l === 'radar') loadRadar(); if (!n && e.target.dataset.l === 'allproc') renderCard();
     s.save(); });
   el.querySelector('[data-layers]').onclick = () => { lp.hidden = !lp.hidden; };
   document.addEventListener('pointerdown', e => { if (!lp.hidden && !lp.contains(e.target) && !e.target.closest('[data-layers]')) lp.hidden = true; });
@@ -1343,7 +1343,10 @@ function hitAirports(mx, my, r) {      // every airport drawn within r px, neare
 // ------------------------------------------------------------------ the whole world, zoomed out
 // OpenSky's snapshot of every airborne aircraft (every 15 min, or 90 s with an API client on the server):
 // dots only, carried along their track since the snapshot, outside the circle the live feed covers
-let WORLD = null, WORLD_ERR = '', worldPts = [], worldPtsT = 0, worldPtsAll = true, worldFetchT = 0;
+// the dots' dead-reckoned spots are kept a second, by each scope for itself (scope.wc: {pts, byK, t, all, w, gen}), so split
+// scopes showing different things don't throw each other's away every frame; worldGen++ makes every scope work them out again
+let WORLD = null, WORLD_ERR = '', worldGen = 0, worldFetchT = 0;
+const worldPts = () => (WORLD && cur.wc && cur.wc.w === WORLD ? cur.wc.pts : []);   // this scope's (none once WORLD is dropped)
 function worldShown() { return L.world && !RP && viewNm() > MAX_LIVE_NM * 1.05; }
 // zoomed in, live: the live feed has nothing out over the oceans, so the estimated rings are drawn there too
 function estShown() { return has('world') && L.world && L.est && !RP; }
@@ -1351,15 +1354,21 @@ function worldDrawn() { return worldShown() || estShown(); }
 async function loadWorld() {
   if (!has('world') || RP) return;
   if (!eachScope(worldDrawn).some(Boolean) || Date.now() - worldFetchT < WORLD_MS) return;
+  // the snapshot says how often its source makes a new one (90 s or 15 min livescope, 15 s infinitescope): none is asked
+  // for before the one we have is that old. The server answers an unchanged one with a 304 (an ETag), so asking is cheap
+  const age = WORLD && WORLD.ok && WORLD.every ? Date.now() / 1000 - WORLD.t : -1;
+  if (age >= 0 && age < WORLD.every) return;
   worldFetchT = Date.now();
-  try { const j = await (await fetch(`/api/live/world?${srvQ()}`)).json(); WORLD_ERR = j.err || ''; if (j.ok) { WORLD = j; worldPtsT = 0; mapKey = ''; if (String(atcOpenAp).startsWith('ctr:')) atcPanel(); } else worldFetchT = Date.now() - 25000; } catch (e) { worldFetchT = Date.now() - 25000; }
+  try { const j = await (await fetch(`/api/live/world?${srvQ()}`)).json(); WORLD_ERR = j.err || '';
+    if (j.ok && WORLD && WORLD.ok && j.t === WORLD.t && j.every === WORLD.every && j.src === WORLD.src) return;   // the same snapshot: nothing to redo
+    if (j.ok) { WORLD = j; worldGen++; mapKey = ''; if (String(atcOpenAp).startsWith('ctr:')) atcPanel(); } else worldFetchT = Date.now() - 25000; } catch (e) { worldFetchT = Date.now() - 25000; }
 }
 let worldHover = null;                 // the worldwide dot under the mouse: {r: record, p: [lat, lon]}
 function drawWorld() {
   if (!WORLD || !worldDrawn()) return;
-  const now = Date.now(), all = worldShown();
-  if (now - worldPtsT > 1000 || all !== worldPtsAll) {   // dead-reckon at most once a second (thousands of them)
-    worldPtsT = now; worldPts = []; worldPtsAll = all;
+  const now = Date.now(), all = worldShown(), c = cur.wc;
+  if (!c || now - c.t > 1000 || all !== c.all || c.w !== WORLD || c.gen !== worldGen) {   // dead-reckon at most once a second (thousands of them)
+    const pts = [], byK = [[], [], [], [], []]; cur.wc = { pts, byK, t: now, all, w: WORLD, gen: worldGen };
     const t = now / 1000, inLive = S && S.center ? [S.center[0], S.center[1], S.nm] : null, fOn = fltOn();
     const live = new Set(S && S.aircraft ? S.aircraft.map(a => a.id) : []);   // zoomed in: only the estimates the live feed doesn't have
     if (all) for (const r of WORLD.ac) {
@@ -1370,7 +1379,8 @@ function drawWorld() {
       const fo = fOn && !fltWant(flowCs.get(String(r[7] || '').trim().toUpperCase()));   // ARR / DEP filter: the rest are grey
       const m = othOf(fo, !gnd && !altOk(alt * 100, false));                           // (or hidden, or untagged: OTHERS and the altitude filter's setting)
       if (m === 'hide') continue;
-      worldPts.push({ p, r, m, k: fo ? 1 : gnd ? 2 : altOk(alt * 100, false) ? 0 : 1 });   // 0 shown, 1 outside the altitude (or ARR / DEP) filter, 2 on the ground
+      const w = { p, r, m, k: fo ? 1 : gnd ? 2 : altOk(alt * 100, false) ? 0 : 1 };   // 0 shown, 1 outside the altitude (or ARR / DEP) filter, 2 on the ground
+      pts.push(w); byK[w.k].push(w);
     }
     if (L.est) for (const r of WORLD.est || []) {  // estimated: out of every receiver's range (oceans), carried on by the server
       if (live.has(r[0])) continue;
@@ -1378,26 +1388,28 @@ function drawWorld() {
       const fo = fOn && !fltWant(flowCs.get(String(r[7] || '').trim().toUpperCase()));
       const m = othOf(fo, !altOk(alt * 100, false));
       if (m === 'hide') continue;
-      worldPts.push({ p, r, m, k: altOk(alt * 100, false) && !fo ? 3 : 4, est: true });
+      const w = { p, r, m, k: altOk(alt * 100, false) && !fo ? 3 : 4, est: true };
+      pts.push(w); byK[w.k].push(w);
     }
   }
+  const { pts, byK } = cur.wc;                    // each kind drawn from its own list, not by going through them all for each
   const d = dpr(), rad = [1.3 * d, 1.1 * d, 1 * d], col = [COL.dbDim, '#3a3a3a', '#5a5f66'];
   for (const k of [2, 1, 0]) {
     ctx.globalAlpha = k === 1 ? othA() : 1; ctx.fillStyle = col[k]; ctx.beginPath();
-    for (const w of worldPts) { if (w.k !== k) continue; const [x, y, z] = proj(w.p[0], w.p[1]); if (z < 0 || x < 0 || y < 0 || x > P0.w || y > P0.h) continue; ctx.moveTo(x + rad[k], y); ctx.arc(x, y, rad[k], 0, 7); }
+    for (const w of byK[k]) { const [x, y, z] = proj(w.p[0], w.p[1]); if (z < 0 || x < 0 || y < 0 || x > P0.w || y > P0.h) continue; ctx.moveTo(x + rad[k], y); ctx.arc(x, y, rad[k], 0, 7); }
     ctx.fill();
   }
   ctx.lineWidth = 0.7 * d;
   for (const [k, c] of [[4, '#333'], [3, COL.dbDim]]) {   // estimated positions: hollow rings, about a dot's size
     ctx.globalAlpha = k === 4 ? othA() : 1; ctx.strokeStyle = c; ctx.beginPath();
-    for (const w of worldPts) { if (w.k !== k) continue; const [x, y, z] = proj(w.p[0], w.p[1]); if (z < 0 || x < 0 || y < 0 || x > P0.w || y > P0.h) continue; ctx.moveTo(x + 1.3*d, y); ctx.arc(x, y, 1.3 * d, 0, 7); }
+    for (const w of byK[k]) { const [x, y, z] = proj(w.p[0], w.p[1]); if (z < 0 || x < 0 || y < 0 || x > P0.w || y > P0.h) continue; ctx.moveTo(x + 1.3*d, y); ctx.arc(x, y, 1.3 * d, 0, 7); }
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
   const fOn = fltOn();
   if (L.tags && (view.half <= 300 || fOn)) {     // zoomed in (playing back the past): tag the dots like live traffic; ARR / DEP filter: only its own, at any zoom
     ctx.font = FONT(TAG(11)); ctx.lineWidth = d; let n = 0; const wl = (TAG(11) + 2) * d, fs = TAG(11), wk = w => 'w' + w.r[0];
-    for (const w of worldPts.slice().sort((p, q) => (p.k === 1 || p.k === 4) - (q.k === 1 || q.k === 4) || tagFirst(wk)(p, q))) {   // the dim ones last
+    for (const w of pts.slice().sort((p, q) => (p.k === 1 || p.k === 4) - (q.k === 1 || q.k === 4) || tagFirst(wk)(p, q))) {   // the dim ones last
       const wo = w.k === 1 || w.k === 4;         // filtered out: a full tag only with TAGS, in dim green, never forced, not zoomed far out
       if (wo ? w.m !== 'tag' || view.half > 300 : w.k !== 0 && w.k !== 3) continue;
       const [x, y, z] = proj(w.p[0], w.p[1]); if (!tagInView(x, y, z)) continue;
@@ -1411,7 +1423,7 @@ function drawWorld() {
     }
     ctx.globalAlpha = othA();
     n = 0;                                       // outside the altitude (or ARR / DEP) filter: a short tag, the altitude, when set to SHORT
-    for (const w of worldPts.slice().sort(tagFirst(wk))) {
+    for (const w of pts.slice().sort(tagFirst(wk))) {
       if ((w.k !== 1 && w.k !== 4) || w.m !== 'short') continue;
       const [x, y, z] = proj(w.p[0], w.p[1]); if (!tagInView(x, y, z)) continue;
       if (!tagFits(x - 3*d, y - 6*d, x + (14 + 3 * .62 * TAG(10)) * d, y + 6*d, 2)) continue;
@@ -1437,7 +1449,7 @@ function drawWorld() {
 }
 function hitWorld(mx, my) {
   let best = null, bd = 10 * dpr();
-  for (const w of worldPts) { const [x, y, z] = proj(w.p[0], w.p[1]); if (z < 0) continue; const dd = Math.hypot(x - mx, y - my); if (dd < bd) { bd = dd; best = w; } }
+  for (const w of worldPts()) { const [x, y, z] = proj(w.p[0], w.p[1]); if (z < 0) continue; const dd = Math.hypot(x - mx, y - my); if (dd < bd) { bd = dd; best = w; } }
   return best;
 }
 
@@ -1887,7 +1899,7 @@ onCv('pointermove', e => {
   if (ctxDown && ctxDown.id === e.pointerId) { if (Math.hypot(e.clientX - ctxDown.sx, e.clientY - ctxDown.sy) > 6) { startMeasure(ctxDown.e); ctxDown = null; } else return; }
   if (mDrag === e.pointerId && measure) { const p = measurePt(e); if (p) measure.b = p; return; }
   if (!drag) { if (e.pointerType === 'mouse') { const [mx, my] = canvasXY(e), h = hitAircraft(mx, my, 16); hover = h ? h.a.id : null;
-    worldHover = !h && worldPts.length && worldDrawn() ? hitWorld(mx, my) : null;
+    worldHover = !h && worldPts().length && worldDrawn() ? hitWorld(mx, my) : null;
     boatHover = !h && !worldHover ? hitBoat(mx, my, 12) : null; cv.style.cursor = h || boatHover ? 'pointer' : ''; } return; }
   if (!prev || !drag) return;
   if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) { drag.moved = true; clearTimeout(longT); }
@@ -1917,7 +1929,7 @@ function endPointer(e) {
   if (acs.length) { select(acs[0].id); return; }
   const bt = hitBoat(mx, my, touch ? 22 : 12); if (bt) { boatSel = bt.b[0]; return; }
   // zoomed out, the dots are the worldwide picture (no live feed): one zooms in on it and selects it once the feed has it
-  const w = worldPts.length && worldDrawn() ? hitWorld(mx, my) : null; if (w) { pick({ ac: true, id: w.r[0], lat: w.p[0], lon: w.p[1] }); return; }
+  const w = worldPts().length && worldDrawn() ? hitWorld(mx, my) : null; if (w) { pick({ ac: true, id: w.r[0], lat: w.p[0], lon: w.p[1] }); return; }
   select(null);
   const ca = hitCenter(mx, my); if (ca) { centerOpen(e.clientX, e.clientY, ca); return; }
   setCtrHi(null);
@@ -2420,7 +2432,7 @@ async function search() {
   // (a few hundred kB): the results show now, and again with its aircraft once it's in
   const wantWorld = has('world') && !RP && (!WORLD || Date.now() / 1000 - WORLD.t > 120) && Date.now() - searchWorldT > 60000;
   if (wantWorld) { searchWorldT = Date.now();
-    fetch(`/api/live/world?${srvQ()}`).then(r => r.json()).then(j => { if (j.ok) { WORLD = j; worldPtsT = 0; if ($('q').value.trim() && document.activeElement === $('q')) search(); } }).catch(() => {}); }
+    fetch(`/api/live/world?${srvQ()}`).then(r => r.json()).then(j => { if (j.ok) { WORLD = j; worldGen++; if ($('q').value.trim() && document.activeElement === $('q')) search(); } }).catch(() => {}); }
   let aps = await searchApts(q);
   if ($('q').value.trim() !== q) return;          // typed on meanwhile: that search shows instead
   if (SITE.airports) aps = aps.filter(a => SITE.airports.includes(a[0]));
@@ -2460,6 +2472,11 @@ async function loadProcs(lat, lon, nm, want) {
   } catch (e) {}
 }
 function schedule(ms) { clearTimeout(pollT); pollT = setTimeout(poll, ms); }
+// a JSON GET that gives up after ms: poll() waits for its traffic and airports, so one that never answers mustn't stop the polling
+async function fetchJson(url, ms = 10000) {
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms);
+  try { return await (await fetch(url, { signal: ac.signal })).json(); } finally { clearTimeout(to); }
+}
 // the traffic area asked for, on a fixed grid (the same as livescope's area cache), so everyone looking at about the same place
 // asks the same URL and Cloudflare answers most of them from its cache. The radius covers the moved centre, so the asked
 // area still holds the whole one wanted.
@@ -2483,12 +2500,14 @@ async function poll() {
   if (RP) { loadRoutes(); loadGround(); setGroundNote(); }
   else if (worldOnly) { S = { ok: true, t: Date.now() / 1000, src: S && S.src, srv: S && S.srv, aircraft: [] };
     ingest(); loadWorld(); loadBoats(); loadWx(); loadRadar(); loadAtc(); }
-  else try {
+  else { // the layers that don't need the new traffic are asked now, not after it: a slow traffic answer doesn't hold them up
+    loadWorld(); loadBoats(); loadWx(); loadRadar(); loadGround(); setGroundNote(); loadAtis(); loadAtc();
+  try {
     const la0 = aroundHome ? home[5] : view.lat, lo0 = aroundHome ? home[6] : view.lon, nm0 = aroundHome ? MAX_LIVE_NM : nm;
     // a split scope showing somewhere past that (its own airport, or panned away): its area is asked too, and merged in
     const more = eachScope(o => o !== scopes[0] && viewNm() <= MAX_LIVE_NM * 1.05 && gc(view.lat, view.lon, la0, lo0) + viewNm() > nm0
       ? [view.lat, view.lon, Math.max(10, Math.min(250, viewNm() * 1.05))] : null).filter(Boolean);
-    const live = (la, lo, n) => fetch(`/api/live?${srvQ()}${liveGrid(la, lo, n)}`).then(r => r.json());
+    const live = (la, lo, n) => fetchJson(`/api/live?${srvQ()}${liveGrid(la, lo, n)}`);
     const [s, ...ex] = await Promise.all([live(la0, lo0, nm0), ...more.map(m => live(...m).catch(() => null))]);
     s.areas = [[la0, lo0, nm0]];
     if (s.ok) for (const [i, x] of ex.entries()) { if (!x || !x.ok) continue; s.areas.push(more[i]);
@@ -2508,16 +2527,16 @@ async function poll() {
       for (const o of S.aircraft) if (!ids.has(o.id) && (COAST_S ? late(o, now) : now - o.ts) < STALE_S + (coastable(o) ? COAST_S : 0) && s.areas.some(([la, lo, n]) => gc(o.lat, o.lon, la, lo) < n)) s.aircraft.push(o);
       if (COAST_S) s.aircraft = s.aircraft.filter(a => keepCoast(a, s.aircraft, now)); }
     S = s;
-    ingest(); loadRoutes(); loadWorld(); loadBoats(); loadWx(); loadRadar(); loadGround(); setGroundNote(); loadAtis(); loadAtc(); loadFlight(); loadDetail(); loadAcars(); loadHistory();
-  } catch (e) { /* server restarting */ }
+    ingest(); loadRoutes(); loadFlight(); loadDetail(); loadAcars(); loadHistory();   // these go by the new traffic (its callsigns, the selected aircraft)
+  } catch (e) { /* server restarting, or no answer in time */ } }
   // airports with runways (and procedures) near what each scope shows
   const areas = eachScope(s => { if (view.half >= 80) return null;
     const r = Math.min(150, Math.max(5, viewNm() * 1.2)), step = r < 30 ? 0.1 : 0.5, key = [Math.round(view.lat / step), Math.round(view.lon / step), Math.round(r / 10)].join();
     if (key === s.areaKey) return null; s.areaKey = key; return [view.lat, view.lon, r, view.half < 30 ? Math.min(60, viewNm() * 1.2) : 0]; });
-  for (const q of areas) { if (!q) continue; const [la, lo, r, pr] = q;
-    try { const aps = await (await fetch(`/api/live/area?lat=${la.toFixed(3)}&lon=${lo.toFixed(3)}&nm=${r.toFixed(0)}`)).json();
+  await Promise.all(areas.filter(Boolean).map(async ([la, lo, r, pr]) => {    // every scope's at once
+    try { const aps = await fetchJson(`/api/live/area?lat=${la.toFixed(3)}&lon=${lo.toFixed(3)}&nm=${r.toFixed(0)}`);
       if (areaAps.size > 4000) areaAps.clear(); for (const a of aps) areaAps.set(a[0], a); mapKey = ''; } catch (e) {}
-    if (pr) loadProcs(la, lo, pr); }
+    if (pr) loadProcs(la, lo, pr); }));
   polling = false;
   schedule(pollAgain ? 0 : POLL_MS); pollAgain = false;
 }
@@ -2624,7 +2643,7 @@ function setAltFilter() {
   $('altf').classList.toggle('on', set && !altOff); $('altf').classList.toggle('off', set && altOff); $('moreBtn').classList.toggle('alt', set && !altOff);   // ⋯ shows the filter's on
   try { localStorage.setItem(KEY + '-alt', JSON.stringify([$('altLo').value, $('altHi').value, altOff])); } catch (e) {}
   $('altM').textContent = ALTM_TXT[altOth]; $('altM').hidden = !set;
-  renderFlt(); worldPtsT = 0;
+  renderFlt(); worldGen++;
 }
 try { const [lo, hi, off] = JSON.parse(localStorage.getItem(KEY + '-alt') || '["",""]'); $('altLo').value = lo || ''; $('altHi').value = hi || ''; altOff = !!off; } catch (e) {}
 $('altT').addEventListener('click', e => {      // ALT turns the filter off and on, keeping the boxes (the label would only focus the min box)
@@ -2654,10 +2673,10 @@ function renderFlt() {
   h.classList.toggle('na', !fltOn());
 }
 document.querySelector('#flt [data-h]').onclick = () => {
-  oth = OTH[(OTH.indexOf(oth) + 1) % OTH.length]; localStorage.setItem(KEY + '.oth', oth); renderFlt(); worldPtsT = 0;
+  oth = OTH[(OTH.indexOf(oth) + 1) % OTH.length]; localStorage.setItem(KEY + '.oth', oth); renderFlt(); worldGen++;
 };
 document.querySelectorAll('#flt [data-f]').forEach(b => b.onclick = () => {
-  flt = b.dataset.f; localStorage.setItem(KEY + '.flt', flt); renderFlt(); worldPtsT = 0;
+  flt = b.dataset.f; localStorage.setItem(KEY + '.flt', flt); renderFlt(); worldGen++;
 });
 
 function trailDots(a, la, lo) {         // the trail's dots, oldest first, as [lat, lon]
@@ -2721,7 +2740,7 @@ function renderServers() {
 }
 $('srvs').onclick = e => { const b = e.target.closest('[data-srv]'); if (!b || b.dataset.srv === srv) return;
   srv = b.dataset.srv; try { localStorage.setItem(KEY + '.srv', srv); } catch (err) {}
-  S = null; WORLD = null; worldPts = []; worldFetchT = 0; FL = null; sel = null; follow = null; followChip(); atcBy = new Map(); atcGen++; atcT = 0; ATC_APS = null; atcOpenAp = null; wantSel = null; atcPanel(); flowMem.clear(); motion.clear();
+  S = null; WORLD = null; worldFetchT = 0; FL = null; sel = null; follow = null; followChip(); atcBy = new Map(); atcGen++; atcT = 0; ATC_APS = null; atcOpenAp = null; wantSel = null; atcPanel(); flowMem.clear(); motion.clear();
   renderServers(); renderCard(); mapKey = ''; schedule(0); };
 // controllers on duty, every minute: by airport ICAO ('' for Center)
 let atcBy = new Map(), atcT = 0, atcGen = 0;
@@ -2885,7 +2904,7 @@ async function tlOpen(id, fly) {
   const from = rec.first, every = Math.max(1, Math.ceil(((rec.last - from) / rec.every_s + 1) / 5000));
   RP = { rec, every, from: 0, frames: [], t: from, speed: 0, playing: false, last: performance.now(), ing: 0, loading: true, gen: Math.random() };
   RP.speed = +(localStorage.getItem(tlSpKey()) || 0) || rec.speed || 60;
-  S = null; motion.clear(); hist.clear(); WORLD = null; worldPts = []; document.body.classList.add('tl'); $('tlBtn').classList.add('on');
+  S = null; motion.clear(); hist.clear(); WORLD = null; document.body.classList.add('tl'); $('tlBtn').classList.add('on');
   history.replaceState(null, '', '?tl=' + id + location.hash);
   if (rec.clock === 'elapsed') $('clock').textContent = tlClock(RP.t);
   if (!tlSpeeds().includes(RP.speed)) RP.speed = rec.speed || 60;
@@ -2918,7 +2937,7 @@ async function tlLoad(rp) {             // all of it, page by page
 }
 function tlClose(quiet) {
   if (!RP) return;
-  RP = null; S = null; WORLD = null; worldPts = []; worldFetchT = 0; motion.clear(); hist.clear(); document.body.classList.remove('tl', 'tlStrip'); $('tlBtn').classList.remove('on');
+  RP = null; S = null; WORLD = null; worldFetchT = 0; motion.clear(); hist.clear(); document.body.classList.remove('tl', 'tlStrip'); $('tlBtn').classList.remove('on');
   if (RADIO) radioClose();
   $('tlbar').hidden = true; $('fhprof').hidden = true; history.replaceState(null, '', location.pathname + location.hash);
   if (!quiet) { worldFetchT = 0; schedule(0); }
@@ -3207,7 +3226,7 @@ function fhPlay(f, hex, a, fly) {
   RP = { rec, every: 1, from: 0, frames, t: f.t0, speed: +(localStorage.getItem(KEY + '-fhsp') || 60), playing: false, last: performance.now(), ing: 0, loading: false, gen: Math.random(),
          fh: { hex, f, id, follow: false, every: (FH && FH.every_s) || 90, line: P.map(p => [p[1], p[2]]), solo: frames, around: null } };
   if (!TL_FSPEEDS.includes(RP.speed)) RP.speed = 60;
-  S = null; motion.clear(); hist.clear(); WORLD = null; worldPts = []; document.body.classList.add('tl');
+  S = null; motion.clear(); hist.clear(); WORLD = null; document.body.classList.add('tl');
   history.replaceState(null, '', `?fh=${hex}&t=${Math.round(f.t0)}` + location.hash);
   if (fly !== false) { const v = scopes[0].view; v.lat = clat; v.lon = clon; v.half = Math.max(4, Math.min(HALF_GLOBE, span * 1.15)); viewChanged(true); }
   mapKey = ''; tlBar(); tlPlay(true); sel = id; renderCard(); fhProf(true); fhAround(RP);
