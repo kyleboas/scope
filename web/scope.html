@@ -1946,9 +1946,13 @@ function endPointer(e) {
   if (aps.length) { pickAirport(aps[0]); return; }
   if (acs.length) { select(acs[0].id); return; }
   const bt = hitBoat(mx, my, touch ? 22 : 12); if (bt) { boatSel = bt.b[0]; return; }
-  // zoomed out, the dots are the worldwide picture (no live feed): one zooms in on it and selects it once the feed has it
-  const w = worldPts().length && worldDrawn() ? hitWorld(mx, my) : null; if (w) { pick({ ac: true, id: w.r[0], lat: w.p[0], lon: w.p[1] }); return; }
-  select(null);
+  // zoomed out, the dots are the worldwide picture (no live feed): one is selected where it is, the view left alone;
+  // the feed is asked around it (see poll) and it's selected once the feed has it
+  const w = worldPts().length && worldDrawn() ? hitWorld(mx, my) : null;
+  if (w) { const id = w.r[0]; wantAt = { id, lat: w.p[0], lon: w.p[1] };
+    if (S && S.aircraft.some(o => o.id === id)) { wantSel = null; select(id); } else wantSel = id;
+    viewChanged(true); return; }
+  select(null); wantSel = null;
   const ca = hitCenter(mx, my); if (ca) { centerOpen(e.clientX, e.clientY, ca); return; }
   setCtrHi(null);
   const wx = hitWx(mx, my, touch ? 20 : 10); if (wx.length) wxOpen(e.clientX, e.clientY, wx);
@@ -2520,14 +2524,18 @@ async function poll() {
   // 250 nm feed isn't asked; it's back the moment a scope zooms in under 250 nm
   // ARR / DEP filter on and zoomed out past the feed: it's asked around the picked airport instead, so its arrivals and departures stay live
   const aroundHome = fltOn() && viewNm() > MAX_LIVE_NM * 1.05;
-  const worldOnly = !RP && has('world') && WORLD && WORLD.ok && !sel && !aroundHome && eachScope(worldShown).every(Boolean);
+  // zoomed out past the feed with an aircraft picked (or wanted): it's asked around that aircraft instead, so it stays live without zooming in
+  const pid = wantSel || sel, pa = pid && S && S.aircraft.find(o => o.id === pid);
+  const aroundSel = !aroundHome && viewNm() > MAX_LIVE_NM * 1.05 ? (pa ? [pa.lat, pa.lon] : wantAt && wantAt.id === pid ? [wantAt.lat, wantAt.lon] : null) : null;
+  const worldOnly = !RP && has('world') && WORLD && WORLD.ok && !sel && !wantSel && !aroundHome && eachScope(worldShown).every(Boolean);
   if (RP) { loadRoutes(); loadGround(); setGroundNote(); }
   else if (worldOnly) { S = { ok: true, t: Date.now() / 1000, src: S && S.src, srv: S && S.srv, aircraft: [] };
     ingest(); loadWorld(); loadBoats(); loadWx(); loadRadar(); loadAtc(); }
   else { // the layers that don't need the new traffic are asked now, not after it: a slow traffic answer doesn't hold them up
     loadWorld(); loadBoats(); loadWx(); loadRadar(); loadGround(); setGroundNote(); loadAtis(); loadAtc();
   try {
-    const la0 = aroundHome ? home[5] : view.lat, lo0 = aroundHome ? home[6] : view.lon, nm0 = aroundHome ? MAX_LIVE_NM : nm;
+    const la0 = aroundHome ? home[5] : aroundSel ? aroundSel[0] : view.lat, lo0 = aroundHome ? home[6] : aroundSel ? aroundSel[1] : view.lon,
+      nm0 = aroundHome ? MAX_LIVE_NM : aroundSel ? 60 : nm;
     // a split scope showing somewhere past that (its own airport, or panned away): its area is asked too, and merged in
     const more = eachScope(o => o !== scopes[0] && viewNm() <= MAX_LIVE_NM * 1.05 && gc(view.lat, view.lon, la0, lo0) + viewNm() > nm0
       ? [view.lat, view.lon, Math.max(10, Math.min(250, viewNm() * 1.05))] : null).filter(Boolean);
@@ -2769,7 +2777,7 @@ $('srvs').onclick = e => { const b = e.target.closest('[data-srv]'); if (!b || b
 // controllers on duty, every minute: by airport ICAO ('' for Center)
 let atcBy = new Map(), atcT = 0, atcGen = 0;
 // the ATC dropdown: airports with ATC open (not Center), most inbound flights (by flight plan) first; click one for its inbounds
-let ATC_APS = null, atcOpenAp = null, wantSel = null;   // wantSel: an inbound picked from the list, selected once the feed has it
+let ATC_APS = null, atcOpenAp = null, wantSel = null, wantAt = null;   // wantAt {id, lat, lon}: where a worldwide dot picked zoomed out was   // wantSel: an inbound picked from the list, selected once the feed has it
 // the Centers on duty (the '' key of atcBy), one row per callsign prefix: [{key, fs: [controllers], lat, lon, area}]
 function atcCenters() {
   const m = new Map(); for (const f of atcBy.get('') || []) { const k = f.icao || f.user || 'Center'; if (!m.has(k)) m.set(k, []); m.get(k).push(f); }
