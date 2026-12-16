@@ -13,6 +13,7 @@ import html
 import importlib.util
 import json
 import os
+import socket
 import sys
 import threading
 import time
@@ -120,6 +121,40 @@ def diagnostics():
     threading.Thread(target=heartbeat, name="scope-heartbeat", daemon=True).start()
 
 
+# ---------------------------------------------------------------- watchdog
+# The site has hung for hours with the process still running (it took every connection but answered none) until the
+# next deploy restarted it. The server asks itself for /api/live/ping, through the same accept queue and handler threads
+# as everyone else, and when that fails several times in a row it exits: systemd (Restart=on-failure) starts it again.
+PING_EVERY_S, PING_TIMEOUT_S, PING_FAILS = 30, 10, 3
+
+
+def ping(host, port):
+    try:
+        with socket.create_connection((host, port), timeout=PING_TIMEOUT_S) as c:
+            c.settimeout(PING_TIMEOUT_S)
+            c.sendall(b"GET /api/live/ping HTTP/1.0\r\nHost: localhost\r\n\r\n")
+            return c.recv(64).startswith(b"HTTP/1.0 200")
+    except OSError:
+        return False
+
+
+def watchdog(host, port):
+    host = "127.0.0.1" if host in ("", "0.0.0.0") else "::1" if host == "::" else host
+    fails = 0
+    while True:
+        time.sleep(PING_EVERY_S)
+        t0 = time.monotonic()
+        if ping(host, port):
+            fails = 0
+            continue
+        fails += 1
+        diag(f"watchdog: no answer to its own ping ({fails} of {PING_FAILS}, {time.monotonic() - t0:.1f} s), "
+             f"rss {rss_mb()} MB, {threading.active_count()} threads")
+        if fails >= PING_FAILS:
+            diag("watchdog: not answering, exiting so systemd restarts it")
+            os._exit(1)
+
+
 def load(site_dir):
     site_dir = os.path.abspath(site_dir)
     path = os.path.join(site_dir, "site.py")
@@ -205,6 +240,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
+        if path == "/api/live/ping":           # the watchdog's (and anyone's) check that requests are being answered
+            return self.send(200, {"ok": True})
         if path == "/index.html":
             path = "/"
         if path in STATIC:
@@ -282,6 +319,7 @@ def main():
     diagnostics()
     port = args.port or SITE.get("port", 8799)
     srv = Server((args.host, port), Handler)
+    threading.Thread(target=watchdog, args=(args.host, port), name="scope-watchdog", daemon=True).start()
     print(f"{SITE['name']}: http://{'localhost' if args.host in ('127.0.0.1', '0.0.0.0') else args.host}:{port}", flush=True)
     srv.serve_forever()
 
