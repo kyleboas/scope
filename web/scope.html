@@ -513,7 +513,7 @@ function makeScope(v) {
 // own here, then it stays there (its traffic fetched too if that's past the main scope's feed); "follow" goes back
 function aptPicker(s) {
   const b = s.el.querySelector('[data-apt]'), box = s.el.querySelector('.tapt'), q = box.querySelector('input'), res = box.querySelector('.r'), akey = KEY + '-apt-' + s.n;
-  let list = [], idx = 0, gen = 0;
+  let list = [], idx = 0, gen = 0, listQ = '';
   s.aptShow = () => { const a = s.apt || home; b.textContent = (a ? a[0] : 'APT') + ' ▾'; b.classList.toggle('on', !!s.apt);
     b.title = s.apt ? `This scope stays on ${s.apt[0]} (click to change it, or to follow the airport picked)` : `This scope follows the airport picked${home ? ' (' + home[0] + ')' : ''}: click to give it an airport of its own`; };
   s.setApt = (a, fly = true) => {
@@ -532,12 +532,12 @@ function aptPicker(s) {
   const close = () => { box.hidden = true; q.value = ''; q.blur(); };
   const search = async () => {
     const v = q.value.trim(), my = ++gen; idx = 0;
-    if (!v) { list = s.apt ? ['follow'] : []; show(); return; }
+    if (!v) { list = s.apt ? ['follow'] : []; listQ = v; show(); return; }
     let aps = await searchApts(v);
     if (my !== gen) return;
     if (SITE.airports) aps = aps.filter(a => SITE.airports.includes(a[0]));
     const nv = norm(v), exact = aps.filter(a => norm(a[0]) === nv || norm(a[1]) === nv);
-    list = [...exact, ...aps.filter(a => !exact.includes(a)), ...(s.apt ? ['follow'] : [])]; show();
+    list = [...exact, ...aps.filter(a => !exact.includes(a)), ...(s.apt ? ['follow'] : [])]; listQ = v; show();
   };
   s.aptOpen = () => { box.hidden = false; q.focus(); search(); };
   b.onclick = () => { if (box.hidden) s.aptOpen(); else close(); };
@@ -545,7 +545,8 @@ function aptPicker(s) {
   q.onkeydown = e => {
     if (e.key === 'Escape') { close(); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (list.length) { idx = (idx + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length; show(); } return; }
-    if (e.key === 'Enter') { e.preventDefault(); choose(list[idx]); }
+    if (e.key === 'Enter') { e.preventDefault(); const v = q.value.trim();   // the list isn't for what's typed yet: search now, then choose
+      if (listQ === v) choose(list[idx]); else search().then(() => { if (listQ === v && q.value.trim() === v) choose(list[0]); }); }
   };
   document.addEventListener('pointerdown', e => { if (!box.hidden && !box.contains(e.target) && !e.target.closest('[data-apt]')) close(); });
   s.aptShow();
@@ -2420,7 +2421,7 @@ let sT = 0, sRes = [], sIdx = 0;
 $('q').addEventListener('input', () => { clearTimeout(sT); sT = setTimeout(search, 150); });
 $('q').addEventListener('keydown', e => {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sIdx = (sIdx + (e.key === 'ArrowDown' ? 1 : -1) + sRes.length) % Math.max(1, sRes.length); showRes(); }
-  if (e.key === 'Enter' && sRes[sIdx]) pick(sRes[sIdx]);
+  if (e.key === 'Enter') { e.preventDefault(); enterPick(); }
   if (e.key === 'Escape') { $('q').blur(); $('res').style.display = 'none'; }
 });
 $('q').addEventListener('blur', () => setTimeout(() => $('res').style.display = 'none', 200));
@@ -2465,6 +2466,13 @@ async function search() {
   const was = shownQ === q && $('res').style.display === 'block' && sRes[sIdx]; shownQ = q;   // the same query again (the snapshot came in): the pick stays
   sRes = [...exact, ...acs.filter(a => a.r === 0), ...acs.filter(a => a.r > 0).slice(0, exact.length || aps.length ? 6 : 12), ...aps.filter(a => !exact.includes(a))];
   sIdx = Math.max(0, was ? sRes.findIndex(a => a.ac ? a.id === was.id : a[0] === was[0]) : 0); showRes();
+}
+// Enter doesn't wait for the list: if what's shown isn't for what's typed yet, search now and take the top result
+async function enterPick() {
+  const q = $('q').value.trim(); if (!q) return;
+  if (shownQ === q && $('res').style.display === 'block' && sRes[sIdx]) return pick(sRes[sIdx]);
+  clearTimeout(sT); await search();
+  if ($('q').value.trim() === q && shownQ === q && sRes[0]) pick(sRes[0]);
 }
 function showRes() {
   const box = $('res');
