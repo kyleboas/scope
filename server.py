@@ -152,6 +152,17 @@ def init(site, providers):
     for f in ("lines.json", "ksfo.json", "centers.json", "airspace.json"):
         files["/live/" + f] = (open(os.path.join(HERE, "web", "geo", f), "rb").read(), "application/json")
     files["/live/major.json"] = (json.dumps(AIRPORTS.major, separators=(",", ":")).encode(), "application/json")
+    # the scope logo: browser tab, home screen (iOS rounds apple-touch-icon itself; the PNGs are square, full-bleed)
+    for f, ctype in (("favicon.ico", "image/x-icon"), ("icon.svg", "image/svg+xml"), ("apple-touch-icon.png", "image/png"),
+                     ("icon-192.png", "image/png"), ("icon-512.png", "image/png")):
+        files["/" + f] = (open(os.path.join(HERE, "web", "icons", f), "rb").read(), ctype)
+    files["/manifest.webmanifest"] = (json.dumps({
+        "name": SITE["title"], "short_name": SITE.get("name", SITE["title"]), "start_url": "/", "display": "standalone",
+        "background_color": "#1c1c1e", "theme_color": "#1c1c1e",
+        "icons": [{"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml"},
+                  {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+                  {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}],
+    }).encode(), "application/manifest+json")
     for path, (body, ctype) in files.items():
         STATIC[path] = (body, gzip.compress(body, 9), ctype, '"%s"' % hashlib.sha1(body).hexdigest()[:16])
 
