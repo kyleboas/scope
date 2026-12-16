@@ -304,13 +304,13 @@
     /* the whole card scrolls as one inside the sheet, so no little scroll boxes inside it */
     #card .fq, #card .pr, #card .fp { max-height:none; overflow:visible; }
   }
-  /* narrow phones: one header row (clock, search, ALT, buttons; servers wrap below if there are any), and ALL/ARR/DEP sits above the view buttons */
+  /* narrow phones: one header row (clock, search, ATC, ⋯), the servers (if any) on a row of their own below the clock, and ALL/ARR/DEP sits above the view buttons */
   @media (max-width: 480px) {
     #tlbar { flex-wrap:wrap; row-gap:0; }
     header { flex-wrap:wrap; row-gap:0; gap:4px; }
     #clock { font-size:12px; margin-right:0; } .srch { flex:1 1 0; min-width:0; position:static; } #q { width:100%; }
     #res { left:8px; right:8px; width:auto; top:calc(100% - 3px); }
-    header button { padding:5px 5px; } #srvs { order:9; }
+    header button { padding:5px 5px; } #srvs { order:9; flex-basis:100%; }
     #tiles.one ~ .flt { bottom:calc(max(6px, env(safe-area-inset-bottom)) + 36px); }
     body.tlStrip #tiles.one ~ .flt { bottom:82px; } #tlbar.strip .du { display:none; } #tlbar.strip .t { margin-right:auto; }
     #gnote { max-width:calc(100% - 16px); overflow:hidden; text-overflow:ellipsis; }
