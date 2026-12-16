@@ -31,17 +31,18 @@
   #q, .altf input { background:none; color:var(--fg); border:0; border-radius:4px; font:12px var(--mono); }
   #q { width:200px; padding:5px 6px; }
   #q:focus, .altf input:focus { outline:none; background:var(--alt); }
-  #q::placeholder, .altf input::placeholder { color:#5a5a5e; }
+  #q::placeholder, .altf input::placeholder { color:#5a5a5e; } #q::placeholder { color:var(--dim); font-family:var(--sans); }
   .altf { display:flex; align-items:center; gap:1px; font:11px var(--mono); color:var(--dim); white-space:nowrap; }
   .altf input { width:4.5ch; padding:5px 2px; text-align:center; }
   .altf.on, .altf.on input { color:var(--fg); }
   #altT { cursor:pointer; padding:5px 2px; } #altT:hover { color:var(--fg); } .altf.on #altT:hover { color:#fff; }
   .altf.off input, .altf.off #altM { text-decoration:line-through; }
   #altM { cursor:pointer; padding:5px 2px 5px 5px; } #altM:hover { color:var(--fg); } .altf.on #altM:hover { color:#fff; }
-  #res { position:absolute; left:0; top:calc(100% + 4px); z-index:5; width:340px; max-height:60vh; overflow:auto; background:rgba(28,28,30,.98);
+  #res { position:absolute; left:0; top:calc(100% + 7px); z-index:5; width:340px; max-height:60vh; overflow:auto; background:rgba(28,28,30,.98);
          border-radius:6px; box-shadow:0 8px 24px #0008; display:none; }
-  #res div { padding:7px 10px; cursor:pointer; font:12px var(--mono); color:var(--fg2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  #res div b { color:var(--fg); margin-right:6px; }
+  #res div { padding:7px 10px; cursor:pointer; font:13px/1.4 var(--sans); color:var(--fg2); text-shadow:none; overflow-wrap:anywhere; }
+  #res div b { color:var(--fg); margin-right:6px; font:700 13px/1.4 var(--mono); }
+  #res div small { display:block; color:var(--dim); font:inherit; } #res div small .m { font-family:var(--mono); }
   #res div:hover, #res div.on { background:var(--soft); }
   #pick { position:fixed; z-index:20; min-width:180px; max-width:320px; padding:3px 0; background:rgba(28,28,30,.98); border:1px solid var(--line); border-radius:6px; box-shadow:0 8px 24px #0008; }
   #pick div { padding:6px 10px; cursor:pointer; font:12px var(--mono); color:var(--fg2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -52,7 +53,7 @@
   #wxpop > div { padding:7px 10px; } #wxpop > div + div { border-top:1px solid var(--line); }
   #wxpop b { font-weight:normal; } #wxpop a { color:#5ac8fa; } #wxpop .wh { display:flex; gap:8px; align-items:baseline; } #wxpop .wh span { color:var(--dim); margin-left:auto; white-space:nowrap; }
   #wxpop .wm { color:var(--fg); margin-top:2px; } #wxpop pre { margin:4px 0 0; white-space:pre-wrap; word-break:break-word; color:var(--dim); font:11px var(--mono); }
-  button { background:none; border:0; color:var(--dim); font:12px var(--mono); padding:5px 7px; border-radius:4px; cursor:pointer; }
+  button { background:none; border:0; color:var(--dim); font:500 13px var(--sans); padding:5px 7px; border-radius:4px; cursor:pointer; }
   button:hover { color:var(--fg); background:var(--alt); }
   button.on { color:var(--fg); }
   #wrap { grid-column:1; grid-row:1 / 3; position:relative; min-height:0; min-width:0; background:#000; overflow:hidden; }
@@ -74,28 +75,38 @@
   .tapt .r { max-height:min(40vh, 240px); overflow:auto; } .tapt .r div { padding:6px 10px; cursor:pointer; font:12px var(--mono); color:var(--fg2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .tapt .r div b { color:var(--fg); margin-right:6px; } .tapt .r div:hover, .tapt .r div.on { background:var(--soft); } .tapt .r .dim { color:var(--dim); cursor:default; }
   #side { grid-column:2; grid-row:1 / 3; border-left:1px solid var(--line); display:flex; flex-direction:column; min-height:0; }
-  #card { flex-shrink:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:9px 10px; border-bottom:1px solid var(--line); font:12px/1.55 var(--mono); color:var(--fg2); background:var(--card); display:none; }
-  #card b { color:var(--fg); font-size:13px; }
+  #card { flex-shrink:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:9px 10px; border-bottom:1px solid var(--line); font:13px/1.5 var(--sans); color:var(--fg2); background:var(--card); display:none; }
+  #card b { color:var(--fg); font:600 13px var(--mono); }
+  #card .m { font-family:var(--mono); }
   #card a { color:#7aa2ff; text-decoration:none; }
   #card .x { float:right; padding:0 4px; }
-  #card .fq { display:grid; grid-template-columns:max-content max-content 1fr; gap:0 10px; margin:5px 0; max-height:180px; overflow:auto; color:var(--dim); }
+  #card .fq { display:grid; grid-template-columns:max-content max-content 1fr; gap:3px 12px; margin:5px 0 12px; max-height:220px; overflow:auto; color:var(--dim); }
+  #card .fq span:nth-child(3n+2) { font-family:var(--mono); }
+  #card #lwLink, #card #bdLink { display:inline-block; padding:3px 0; }
   #card .fq span:nth-child(3n+2), #card .fq a { color:var(--fg); text-decoration:none; }
   #card .fq a:hover { text-decoration:underline; }
   #card .fq a.on { color:var(--bg, #000); background:var(--fg); }
-  #card .pr { margin:5px 0; max-height:200px; overflow:auto; }
-  #card .pr i { font-style:normal; color:var(--dim); display:block; margin-top:3px; }
-  #card .pr span { display:inline-block; margin:1px 3px 1px 0; padding:0 5px; border:1px solid var(--line); border-radius:3px; cursor:pointer; color:var(--fg2); }
-  #card .pr span.use { border-color:#6a6a6a; color:#e8e8e8; }
-  #card .pr span.off { opacity:.45; }
-  #card .pr span.on { border-color:var(--fg); color:var(--fg); opacity:1; }
-  #card .pr i span { border:0; padding:0; margin:0; cursor:auto; }
-  #card .pr a { display:inline-block; margin:1px 3px 1px 0; padding:0 5px; border:1px solid var(--line); border-radius:3px; color:var(--fg2); }
-  #card .pr a:hover { border-color:#6a6a6a; color:#e8e8e8; }
+  /* section headings: full brightness and a little weight; counts, times and cycles beside them stay dim */
+  #card h3, #card .pr i, .atis i, #card div.ch .chh { display:block; font:600 13px/1.4 var(--sans); font-style:normal; color:var(--fg); margin:14px 0 5px; }
+  #card .pr i .dim, .atis i .dim, #card .chh .dim { font-weight:400; color:var(--dim); }
+  #card .split, #card div.ch .chh { display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  #card .pr { margin:5px 0; max-height:none; overflow:visible; }
+  #card .pr span[data-pk] { display:inline-block; margin:2px 4px 2px 0; padding:4px 8px; font:12px/1.4 var(--mono); border:1px solid #808088; border-radius:5px; cursor:pointer; color:var(--fg2); }
+  #card .pr span[data-pk].use { border-color:#85858c; color:#e8e8e8; }
+  #card .pr span[data-pk]:hover { border-color:var(--fg); }
+  #card .pr span[data-pk].off { opacity:.45; }
+  #card .pr span[data-pk].on { border-color:var(--fg); background:var(--fg); color:var(--bg); opacity:1; }
+  /* FAA charts: a list of links (PDFs), each continuation page under its chart */
+  #card .pr a { display:block; width:fit-content; padding:4px 0; color:#7aa2ff; }
+  #card .pr a:hover { text-decoration:underline; }
+  #card .pr a::after { content:' ↗'; }
+  #card .pr a.cont { margin-left:15px; }
   #card div.ch { margin:5px 0; }
-  #card div.ch .chh { color:var(--fg2); margin-top:5px; }
-  #card div.ch .pr { max-height:none; }
   #card .dim { color:var(--dim); }
+  #card .st { margin-top:10px; }
   .atis.use b { color:#e8e8e8; font-weight:normal; }
+  #card .rw { display:grid; grid-template-columns:85px 1fr; gap:4px 8px; color:var(--fg2); }
+  #card .rw b { font:13px var(--mono); color:var(--fg); white-space:pre-wrap; }
   body.noApt.noCard, body.sideShut:not(.listOpen) { grid-template-columns:1fr; } body.noApt.noCard #side, body.sideShut:not(.listOpen) #side { display:none; }
   .views { position:absolute; left:8px; bottom:8px; z-index:2; display:flex; }
   .views button { color:#555; font-size:11px; padding:4px 6px; }
@@ -111,25 +122,26 @@
   .flt button[data-h].na { color:#2e2e2e; pointer-events:none; }
   .views [data-layers] { display:flex; align-items:center; } .views [data-layers] svg { width:14px; height:14px; }
   .layers { position:absolute; left:8px; bottom:38px; z-index:3; background:var(--bg); border:1px solid var(--line); border-radius:10px;
-            padding:6px 0; font:12px var(--mono); color:var(--fg2); box-shadow:0 6px 24px #0008; max-height:calc(100% - var(--top) - 46px); overflow:auto; }
+            padding:6px 0; font:13px/1.4 var(--sans); color:var(--fg2); box-shadow:0 6px 24px #0008; max-height:calc(100% - var(--top) - 46px); overflow:auto; max-width:calc(100% - 16px); }
   .layers[hidden] { display:none; }
-  .layers .lsrc { padding:9px 14px 4px; max-width:240px; font-size:10px; line-height:1.5; color:var(--dim); white-space:normal; }
+  .layers .lsrc { padding:9px 14px 4px; max-width:240px; font-size:11px; line-height:1.5; color:var(--dim); white-space:normal; }
   .layers .lsrc a { color:var(--dim); }
-  .atis { margin-top:10px; font-size:11px; line-height:1.45; color:#bdbdbd; white-space:normal; word-break:break-word; }
-  .atis i { display:block; font-style:normal; color:var(--dim); margin-bottom:2px; }
+  .atis { margin-top:10px; font:13px/1.5 var(--sans); color:var(--fg2); white-space:normal; word-break:break-word; }
+  .atis .raw { font:12px/1.6 var(--mono); color:var(--fg2); white-space:pre-wrap; overflow-wrap:anywhere; -webkit-user-select:text; user-select:text; }
   .atis i b { color:#e8e8e8; }
   .atis .dim { color:var(--dim); }
   #gnote { position:absolute; left:50%; transform:translateX(-50%); top:calc(var(--top) + 2px); z-index:2; font:11px var(--mono); color:#666; pointer-events:none; white-space:nowrap; }
-  .layers h4 { margin:0; padding:9px 14px 3px; font:10px var(--mono); letter-spacing:.08em; text-transform:uppercase; color:var(--dim); }
-  .layers h4:first-child { padding-top:3px; }
+  .layers h4 { margin:0; padding:14px 14px 5px; font:600 12px/1.4 var(--sans); letter-spacing:.04em; color:var(--fg); }
+  .layers h4:first-child { padding-top:5px; }
+  .layers h4:not(:first-child) { border-top:1px solid var(--line); margin-top:8px; }
   .layers .lr { display:flex; align-items:center; }
-  .layers .lr:hover { background:#1c1c1e; }
-  .layers label { flex:1; display:flex; align-items:center; gap:9px; padding:5px 14px; cursor:pointer; white-space:nowrap; }
+  .layers .lr:hover { background:var(--soft); }
+  .layers label { flex:1; display:flex; align-items:center; gap:10px; min-height:32px; padding:6px 14px; cursor:pointer; }
   .layers .sub label { padding-left:36px; color:var(--dim); }
-  .layers .sub.off { opacity:.45; }
-  .layers input { accent-color:#8e8e93; margin:0; }
+  .layers .sub.off label { color:#888891; cursor:not-allowed; }
+  .layers input { accent-color:#8e8e93; margin:0; width:15px; height:15px; flex-shrink:0; }
   .layers .tagsz { display:flex; align-items:center; padding-right:8px; color:var(--dim); }
-  .layers .othop { flex:1; justify-content:space-between; padding:3px 8px 3px 14px; color:var(--fg2); white-space:nowrap; }
+  .layers .othop { flex:1; justify-content:space-between; padding:3px 8px 3px 14px; color:var(--fg2); }
   .layers .tagsz button { padding:3px 7px; color:var(--dim); } .layers .tagsz b { font-weight:normal; color:var(--fg); min-width:2em; text-align:center; cursor:pointer; }
   #listBtn { padding:5px 7px; } body.noApt #listBtn { display:none; } #listBtn.on { color:var(--fg); background:var(--alt); }
   #srvs { display:flex; gap:0; }
@@ -143,8 +155,8 @@
   #card .atc { display:grid; grid-template-columns:max-content 1fr max-content; gap:0 10px; margin:5px 0; color:var(--dim); }
   #card .atc span:nth-child(3n+1) { color:#5ac8fa; }
   #card .atc span:nth-child(3n+2) { color:var(--fg); overflow:hidden; text-overflow:ellipsis; }
-  #card .dt { display:grid; grid-template-columns:max-content 1fr; gap:0 10px; margin:6px 0 2px; color:var(--dim); }
-  #card .dt b { font-weight:normal; font-size:inherit; color:var(--fg); overflow-wrap:anywhere; }
+  #card .dt { display:grid; grid-template-columns:max-content 1fr; gap:4px 12px; margin:6px 0 2px; color:var(--dim); }
+  #card .dt b { font:13px var(--mono); color:var(--fg); overflow-wrap:anywhere; }
   #card .dt i { grid-column:1 / span 2; font-style:normal; color:var(--fg2); margin-top:7px; padding-bottom:1px; border-bottom:1px solid var(--line); }
   #card .ph { display:block; margin:8px 0 2px; } #card .ph img { display:block; width:100%; max-width:360px; border-radius:6px; }
   #card .ph i { display:block; font-style:normal; font-size:10px; color:var(--dim); margin-top:2px; }
@@ -263,11 +275,12 @@
   #atcp .err { color:var(--dim); padding:8px 12px 0; }
   #atcp .ctrhd { padding-top:10px; }
   #card .atc .lk { cursor:pointer; color:#5ac8fa; } #card .atc .lk:hover { text-decoration:underline; }
+  @media (pointer: coarse) { .layers label { min-height:44px; } #card .x { min-width:44px; min-height:44px; } #q { font-size:16px; } }
   /* phones and small tablets, either way up: the side panel becomes a drawer (landscape) or a bottom sheet (portrait) */
   @media (max-width: 820px), (max-height: 500px) {
     body { grid-template-columns:1fr; }
     header { padding:3px max(8px, env(safe-area-inset-right)) 10px max(8px, env(safe-area-inset-left)); }
-    #q { width:120px; } #srvs button i { display:none; } #res { width:min(340px, 90vw); }
+    #q { width:120px; } #srvs button i { display:none; } #res { width:min(340px, calc(100vw - 16px)); }
     #status, #hmetar { display:none; } #tlBtn span { display:none; } #tlbar .sp:not(.own) button:not(:nth-child(3n)), #tlbar .sp.own button:not(.on) { display:none; } #tlbar .ld, #tlbar .t i { display:none; }
     #side { position:fixed; right:0; top:var(--hh, 36px); bottom:0; width:min(330px, 50vw); z-index:3; background:rgba(28,28,30,.97); display:none;
             padding-right:env(safe-area-inset-right); }
@@ -278,7 +291,7 @@
     .layers { left:max(8px, env(safe-area-inset-left)); bottom:calc(max(6px, env(safe-area-inset-bottom)) + 40px);
               max-height:calc(100% - var(--top) - max(6px, env(safe-area-inset-bottom)) - 52px); }
     .layers label { padding:8px 16px; font-size:13px; } .layers .sub label { padding-left:40px; }
-    .layers h4 { padding:11px 16px 3px; font-size:10px; }
+    .layers h4 { padding:11px 16px 5px; }
     .layers .tagsz { font-size:13px; } .layers .tagsz button { padding:6px 10px; font-size:13px; }
     .flt { right:max(8px, env(safe-area-inset-right)); bottom:max(6px, env(safe-area-inset-bottom)); }
     .flt button { padding:8px 7px; font-size:12px; }
@@ -294,7 +307,8 @@
   @media (max-width: 480px) {
     #tlbar { flex-wrap:wrap; row-gap:0; }
     header { flex-wrap:wrap; row-gap:0; gap:4px; }
-    #clock { font-size:12px; margin-right:0; } .srch { flex:1 1 0; min-width:0; } #q { width:100%; }
+    #clock { font-size:12px; margin-right:0; } .srch { flex:1 1 0; min-width:0; position:static; } #q { width:100%; }
+    #res { left:8px; right:8px; width:auto; top:calc(100% - 3px); }
     header button { padding:5px 5px; } #srvs { order:9; }
     #tiles.one ~ .flt { bottom:calc(max(6px, env(safe-area-inset-bottom)) + 36px); }
     body.tlStrip #tiles.one ~ .flt { bottom:82px; } #tlbar.strip .du { display:none; } #tlbar.strip .t { margin-right:auto; }
@@ -306,7 +320,7 @@
 <body>
 <header>
   <span id="clock">--:--:--Z</span>
-  <div class="srch"><input id="q" placeholder="Search..." title="Search: airport code or name (KSFO, LHR, Narita), or an aircraft by callsign, tail number or hex code (UAL123, N12345, a1b2c3)" autocomplete="off" spellcheck="false"><div id="res"></div></div>
+  <div class="srch"><input id="q" placeholder="Airport or aircraft" aria-label="Search airports and aircraft" title="Search: airport code or name (KSFO, LHR, Narita), or an aircraft by callsign, tail number or hex code (UAL123, N12345, a1b2c3)" autocomplete="off" spellcheck="false"><div id="res"></div></div>
   <span id="status"></span>
   <label class="altf" id="altf" title="Altitude filter: hundreds of feet (50 = 5,000 ft), feet (5000) or FL350. Leave a box empty for no limit. Click ALT to turn it off and on (the boxes are kept). Click TAGS / SHORT / DOTS / HIDE after the boxes for what the aircraft outside it look like: grey with a dim data tag, grey with a short tag (altitude and wake category), grey dots without tags, or hidden."><span id="altT">ALT</span>
     <input id="altLo" inputmode="numeric" placeholder="min" autocomplete="off" spellcheck="false">-<input id="altHi" inputmode="numeric" placeholder="max" autocomplete="off" spellcheck="false"><span id="altM" hidden>TAGS</span></label>
@@ -376,8 +390,8 @@ const R_NM = 3440.065, D2R = Math.PI / 180;
 const FONT = px => `bold ${px * dpr()}px ui-monospace, Menlo, Consolas, monospace`;
 const PHONE = matchMedia('(max-width: 820px), (max-height: 500px)');
 // aircraft data tags' text size, in the layers menu: − / + a pixel at a time (the callsign line; the rest a pixel under), remembered;
-// left alone, 8 on phones (where tags crowd) and 11 elsewhere. Tapping the number goes back to that
-const TAG_MIN = 4, TAG_MAX = 18, tagDefault = () => PHONE.matches ? 8 : 11;
+// left alone, 10 on phones (where tags crowd) and 12 elsewhere. Tapping the number goes back to that
+const TAG_MIN = 4, TAG_MAX = 18, tagDefault = () => PHONE.matches ? 10 : 12;
 let tagPx = (() => { try { return +localStorage.getItem(KEY + '-tagpx') || null; } catch (e) { return null; } })();
 const tagSize = () => tagPx || tagDefault();
 const TAG = px => Math.max(TAG_MIN, px - 11 + tagSize());
@@ -397,7 +411,7 @@ function setOthPct(v) {
 }
 const COL = { coast:'#555', border:'#3a3a3a', state:'#262626', grat:'#161616', ring:'#3a3a3a', db:'#6ee36e', dbDim:'#3f8a3f', sel:'#fff',
               alert:'#ff3b30', hist:'#2c46ff', ptl:'#bdbdbd', gnd:'#8b949e', apt:'#7a7a7a', aptDim:'#4a4a4a', rwy:'#8a8a8a', cover:'#2c4a6a',
-              final:'#2a2a2a', finalTxt:'#4a4a4a', ctr:'#2c4560', ctrTxt:'#4d6f94',
+              final:'#2a2a2a', finalTxt:'#8b949e', ctr:'#2c4560', ctrTxt:'#4d6f94',
               asB:'#2f5b94', asC:'#7c3f74', asD:'#2f5b94', asBTxt:'#5a86c0', asCTxt:'#a8669e', asDTxt:'#5a86c0' };
 const PROC = { star:['#2e2e2e', [2, 5]], transition:['#2e2e2e', [2, 5]], approach:['#555', null], sid:['#262626', [8, 6]] };
 const PROC_HOME = { star:['#4a4a4a', [2, 5]], transition:['#4a4a4a', [2, 5]], approach:['#6a6a6a', null], sid:['#3c3c3c', [8, 6]] };
@@ -414,7 +428,7 @@ const SOURCES_HTML = '<div class="lsrc">Sources: ' + [['https://www.openstreetma
   .map(([u, t]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join(' · ') + '. Not for navigation.</div>';
 // map layers, as on atcscope (the stack button, bottom left; remembered). Layers icon: Tabler Icons (MIT)
 // grouped under small headings; a third field names the layer an item hangs off (indented, dimmed while that's off)
-const LAYERS = [['#', 'Procedures'], ['star', 'STARs'], ['approach', 'Approaches'], ['sid', 'SIDs'], ['allproc', 'Not in use per the ATIS'], ['nearby', 'At nearby airports'],
+const LAYERS = [['#', 'Procedures'], ['sid', 'SIDs'], ['star', 'STARs'], ['approach', 'Approaches'], ['allproc', 'Include other procedures'], ['nearby', 'Include nearby airports'],
                 ['#', 'Navigation'], ['fixes', 'Fixes'], ['fixnames', 'Names', 'fixes'], ['rings', 'Range rings'], ['finals', 'Extended finals and ILS'], ['ilsnames', 'ILS names and frequencies', 'finals'],
                 ['#', 'Airports'], ['airports', 'Airports'], ['aptnames', 'Names', 'airports'], ['small', 'Small airports and strips'], ['runways', 'Runways'],
                 ['airspace', 'Class B, C and D airspace (US)'], ['asalt', 'Floors and ceilings', 'airspace'],
@@ -468,9 +482,12 @@ function makeScope(v) {
   const shown = LAYERS.filter(([k]) => k === '#' || ((has('world') || (k !== 'world' && k !== 'est')) && (has('flight') || has('fplan') || k !== 'plan') && !(SITE.no_history && k === 'trails') && !(has('flight') && k === 'est') && (has('ground') || k !== 'aprontags') && (has('boats') || k !== 'boats') && (has('wx') || !WX_KEYS.includes(k))));
   lp.innerHTML = shown.filter(([k], i) => k !== '#' || (shown[i + 1] && shown[i + 1][0] !== '#')).map(([k, t, up]) => k === '#' ? `<h4>${t}</h4>` :
     k === 'othop' ? `<div class="lr"><span class="tagsz othop"><span>${t}</span><span><button data-oth="-10" title="Fainter" aria-label="Fainter">−</button><b data-oth="0" title="Opacity (click for ${OTH_PCT}%)">${othPct}%</b><button data-oth="10" title="Stronger" aria-label="Stronger">+</button></span></span></div>` :
-    `<div class="lr${up ? ' sub' : ''}"${up ? ` data-up="${up}"` : ''}><label><input type="checkbox" data-l="${k}"${s.L[k] ? ' checked' : ''}><span>${t}</span></label>` +
+    `<div class="lr${up ? ' sub' : ''}"${up ? ` data-up="${up}"` : ''}><label${k === 'rings' ? ' title="Rings every 10 nm around the picked airport"' : ''}><input type="checkbox" data-l="${k}"${s.L[k] ? ' checked' : ''}><span>${t}</span></label>` +
     (k === 'tags' ? `<span class="tagsz"><button data-tsz="-1" title="Smaller" aria-label="Smaller tags">−</button><b data-tsz="0" title="Text size (click for the default)">${tagSize()}</b><button data-tsz="1" title="Larger" aria-label="Larger tags">+</button></span>` : '') + '</div>').join('') + SOURCES_HTML;
-  const dimSubs = () => lp.querySelectorAll('[data-up]').forEach(r => r.classList.toggle('off', !r.dataset.up.split(' ').some(k => s.L[k])));
+  // an option under a layer that's off can't be changed until that layer is on again (its setting is kept)
+  const dimSubs = () => lp.querySelectorAll('[data-up]').forEach(r => { const off = !r.dataset.up.split(' ').some(k => s.L[k]), i = r.querySelector('input');
+    r.classList.toggle('off', off); if (i) i.disabled = off;
+    const p = lp.querySelector(`[data-l="${r.dataset.up.split(' ')[0]}"]`); r.title = off && p ? `Turn on ${p.nextElementSibling.textContent} first` : ''; });
   dimSubs();
   lp.addEventListener('click', e => { const b = e.target.closest('[data-tsz]'); if (b) setTagPx(+b.dataset.tsz ? tagSize() + +b.dataset.tsz : null);
     const o = e.target.closest('[data-oth]'); if (o) setOthPct(+o.dataset.oth ? othPct + +o.dataset.oth : OTH_PCT); });
@@ -939,7 +956,7 @@ function drawMap() {
     } else if (view.half > 400) { c.strokeStyle = '#3a3a3a'; c.lineWidth = d; c.strokeRect(x - 1.5*d, y - 1.5*d, 3*d, 3*d); }
     else { c.strokeStyle = kd === 'L' ? COL.apt : COL.aptDim; c.lineWidth = d; c.strokeRect(x - 2*d, y - 2*d, 4*d, 4*d); }
     const label = kd === 'L' ? view.half < 1200 : kd === 'M' ? view.half < 150 : view.half < 25;
-    if (label && (L.aptnames || mineApt(a[0])) && !(drawRwy && ppn > 120 * d)) { c.fillStyle = kd === 'L' ? COL.apt : COL.aptDim; c.fillText(a[0], x + 5*d, y - 5*d); }
+    if (label && (L.aptnames || mineApt(a[0])) && !(drawRwy && ppn > 120 * d)) { c.fillStyle = COL.apt; c.fillText(a[0], x + 5*d, y - 5*d); }
   }
   basemapCredit(c);
 }
@@ -2060,6 +2077,9 @@ function updateSide() {
   if (b.className !== was) resize();
 }
 function renderCard() { renderCard1(); updateSide(); }
+// the airport card's top: its codes, name and where it is
+const aptHead = () => `<button class="x" id="cardX" aria-label="Close">✕</button><b>${esc(home[0])}</b>${home[1] ? '<span class="m"> / ' + esc(home[1]) + '</span>' : ''}<br>${esc(home[2])}<br>` +
+  `${esc([home[3], home[4]].filter(Boolean).join(', '))} · Elev ${home[7].toLocaleString()} ft<br>`;
 function renderCard1() {
   const card = $('card'), a = S && sel && S.aircraft.find(o => o.id === sel);
   const acx = card.querySelector('.acx'), acTop = acx ? acx.scrollTop : 0;   // the ACARS list keeps its scroll through redraws
@@ -2071,10 +2091,12 @@ function renderCard1() {
       flightCard(a, la, lo) +
       (plan && plan.pts.length ? `<div class="fp">${plan.pts.map(p => esc(p[0])).join(' ')}</div>` : '');
   } else if (a) {
-    const [la, lo] = pos(a), alt = a.ground ? 'on the ground' : (a.alt >= 18000 ? 'FL' + Math.round(a.alt / 100) : a.alt.toLocaleString() + ' ft');
-    card.innerHTML = `<button class="x" id="cardX">✕</button><b>${esc(a.cs)}</b> ${esc(a.type)} ${esc(a.reg)}<br>` + (a.st ? `${esc(a.st)}<br>` : '') +
-      `${alt}${a.vs && !a.ground ? ` · ${a.vs > 0 ? '+' : ''}${a.vs} fpm` : ''} · ${a.gs} kt · track ${String(Math.round(a.hdg)).padStart(3, '0')}°T<br>` +
-      `squawk ${esc(a.sq || '----')}${a.emer ? ` <span style="color:var(--bad)">${esc(a.emer)}</span>` : ''} · ${la.toFixed(3)}, ${lo.toFixed(3)}<br>` +
+    const [la, lo] = pos(a), alt = a.ground ? 'On the ground' : (a.alt >= 18000 ? 'FL' + Math.round(a.alt / 100) : a.alt.toLocaleString() + ' ft');
+    // its numbers in a label / value grid, so they line up instead of wrapping as a sentence
+    const rows = [['Altitude', alt], ['Groundspeed', a.gs + ' kt'], ...(a.vs && !a.ground ? [['Vertical speed', `${a.vs > 0 ? '+' : ''}${a.vs} fpm`]] : []),
+      ['Track', String(Math.round(a.hdg)).padStart(3, '0') + '°T'], ['Squawk', esc(a.sq || '----') + (a.emer ? ` <span style="color:var(--bad)">${esc(a.emer)}</span>` : '')], ['Position', `${la.toFixed(3)}, ${lo.toFixed(3)}`]];
+    card.innerHTML = `<button class="x" id="cardX" aria-label="Close">✕</button><b>${esc(a.cs)}</b> <b>${esc(a.type)}</b> <span class="dim m">${esc(a.reg)}</span><br>` + (a.st ? `${esc(a.st)}<br>` : '') +
+      `<div class="dt">${rows.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('')}</div>` +
       (coasting(a) ? `<span style="color:var(--dim)">coasting: no position for ${Math.round(Date.now() / 1000 - a.ts)} s, carried on at its last track and speed</span><br>` : '') +
       (FL && FL.id === a.id && FL.dep ? `${esc(FL.dep)} → ${esc(FL.arr || '????')} <span style="color:var(--dim)">filed flight plan</span><br>` +
         (FL.route ? `<div class="fp">${esc(FL.route)}</div>` : '')
@@ -2087,18 +2109,16 @@ function renderCard1() {
     // controllers on duty here (and Centers within 400 nm), then the ATIS block
     const fs = atcBy.get(home[0]) || [], ctr = (atcBy.get('') || []).filter(f => f.lat != null && gc(f.lat, f.lon, home[5], home[6]) < (SITE.ctr_nm || 400));
     const since = t => t ? new Date(t * 1000).toISOString().slice(11, 16) + 'Z' : '';
-    card.innerHTML = `<button class="x" id="cardX">✕</button><b>${esc(home[0])}</b>${home[1] ? ' / ' + esc(home[1]) : ''} · ${esc(home[2])}<br>` +
-      `${esc([home[3], home[4]].filter(Boolean).join(', '))} · elev ${home[7].toLocaleString()} ft · rings every 10 nm<br>` +
+    card.innerHTML = aptHead() +
       (fs.length || ctr.length ? `<div class="atc">${fs.concat(ctr).map(f => { const c = f.type === 'Center' ? ` data-cctr="${esc(f.icao || f.user || 'Center')}" class="lk" title="Show this Center's airspace and traffic"` : '';
           return `<span${c}>${esc(f.type)}${c ? ' →' : ''}</span><span${c}>${esc(f.user || 'controller')}</span><span${c}>since ${since(f.since)}</span>`; }).join('')}</div>`
-        : `<span style="color:var(--dim)">No ATC here on ${esc(srvName())}.</span>`) + atisCard() + procCard() + chartCard();
+        : `<div class="st">${esc(srvName())}: No ATC</div>`) + atisCard() + procCard() + chartCard();
   } else if (home && !homeCardShut) {
     // its radio frequencies (OurAirports), its live audio feeds (SITE.audio) and a link to listen on LiveATC.net
     const info = homeInfo && homeInfo[0] === home[0] ? homeInfo : null, fq = (info && info[10]) || [];
     const ils = info ? info[9].flatMap(r => [[r[0], r[7]], [r[1], r[8]]]).filter(([, l]) => l).sort((p, q) => p[0].localeCompare(q[0], 'en', { numeric:true })) : [];
-    card.innerHTML = `<button class="x" id="cardX">✕</button><b>${esc(home[0])}</b>${home[1] ? ' / ' + esc(home[1]) : ''} · ${esc(home[2])}<br>` +
-      `${esc([home[3], home[4]].filter(Boolean).join(', '))} · elev ${home[7].toLocaleString()} ft · rings every 10 nm<br>` +
-      (fq.length || ils.length ? `<div class="fq">${fq.map(f => `<span>${esc(f[0])}</span><span><a href="${lwUrl(home[0], f[2])}" target="_blank" data-fq="${f[2].toFixed(3)}" class="${lwOpen() && lwId === home[0] && lwFq === f[2].toFixed(3) ? 'on' : ''}" title="LiveATC.net's feeds on this frequency, in the LiveATC tab: Listen on one plays it">${f[2].toFixed(3)}</a></span><span>${esc(f[1] && f[1] !== f[0] ? f[1] : '')}</span>`).join('')}` +
+    card.innerHTML = aptHead() +
+      (fq.length || ils.length ? `<h3>Frequencies</h3><div class="fq">${fq.map(f => `<span>${esc(f[0])}</span><span><a href="${lwUrl(home[0], f[2])}" target="_blank" data-fq="${f[2].toFixed(3)}" class="${lwOpen() && lwId === home[0] && lwFq === f[2].toFixed(3) ? 'on' : ''}" title="LiveATC.net's feeds on this frequency, in the LiveATC tab: Listen on one plays it">${f[2].toFixed(3)}</a></span><span>${esc(f[1] && f[1] !== f[0] ? f[1] : '')}</span>`).join('')}` +
         `${ils.map(([e, l]) => `<span>${esc(l[0] + ' ' + e)}</span><span>${l[2].toFixed(2)}</span><span>${esc(l[1])} · ${Math.round(l[3])}° true${l[6] ? ` · glideslope ${l[6]}°` : ''}</span>`).join('')}</div>` : '') +
       radioCard() + `<a href="${lwUrl(home[0])}" target="_blank" id="lwLink" title="Opens LiveATC.net's page for this airport in a new tab, which follows the airport you pick">${lwOpen() ? (lwId === home[0] ? 'In the LiveATC tab' : 'Show in the LiveATC tab') : 'Listen on LiveATC.net'} ↗</a>` + (has('board') ? '<br><a href="#" id="bdLink" title="Its departures and arrivals, and its traffic hour by hour">Departures and arrivals board</a>' : '') + atisCard() + procCard() + chartCard();
     if (lwOpen() && lwId !== home[0]) lwGo(home[0]);
@@ -2237,29 +2257,30 @@ function atisCard() {
   const id = home[0], d = atis.get(srv + id);
   if (!d) return '<div class="atis"><i>ATIS</i><span class="dim">loading…</span></div>';
   // real-arr / real-dep / real-combined: the real airport's D-ATIS, which a sim site shows when its own has none
-  const kind = { arr:'ARRIVAL ', dep:'DEPARTURE ', combined:'', if:'INFINITE FLIGHT ' }, real = x => /^real-/.test(x.type);
-  const own = (d.atis || []).filter(x => !real(x));
-  let h = !own.length && (d.atis || []).length ? `<div class="atis"><span class="dim">No ATIS open here on ${esc(srvName())}; the real airport's ATIS picks the runways in use.</span></div>` : '';
-  for (const x of d.atis || []) h += `<div class="atis"><i>${real(x) ? 'REAL-WORLD ' + (kind[x.type.slice(5)] ?? '') : kind[x.type] ?? ''}ATIS${x.code ? ' <b>' + esc(x.code) + '</b>' : ''}${x.time ? ' · ' + esc(x.time) + 'Z' : ''}</i>${esc(x.text)}</div>`;
+  const kind = { arr:'Arrival ', dep:'Departure ', combined:'', if:'Infinite Flight ' }, real = x => /^real-/.test(x.type);
+  const xs = d.atis || [], own = xs.filter(x => !real(x)), stamp = x => `${x.code ? ' <b>' + esc(x.code) + '</b>' : ''}${x.time ? ` <span class="dim">· <span class="m">${esc(x.time)}Z</span></span>` : ''}`;
+  // which ATIS this is going on: the real airport's when there's none open here
+  let h = !own.length && xs.length ? `<div class="st" title="No ATIS open here on ${esc(srvName())}; the real airport's ATIS picks the runways in use">Using real-world ATIS${xs.length === 1 ? stamp(xs[0]) : ''}</div>` : '';
   const u = procUse(id);
-  if (u) h += `<div class="atis use"><i>Runways in use${u.given ? '' : own.length ? ', read from the ATIS' : ', read from the real-world ATIS'}</i>${[['Landing', [...u.arr.keys()].map(k => k + (u.arr.get(k).size ? ' (' + [...u.arr.get(k)].join(', ') + ')' : ''))], ['departing', [...u.dep]]]
-    .filter(([, v]) => v.length).map(([w, v], i) => `${i ? ' · ' + w : w} <b>${esc(v.join(' '))}</b>`).join('')}</div>`;
-  if (d.metar && d.metar.raw) h += `<div class="atis"><i>${SITE.metar_label || 'METAR'}${d.metar.cat ? ' · ' + esc(d.metar.cat) : ''}</i>${esc(d.metar.raw)}</div>`;
-  if (!(d.atis || []).length) h += `<div class="atis"><span class="dim">${has('servers') || SITE.network ? `No ATIS open here on ${esc(srvName())}.` : home[4] === 'US' ? 'No D-ATIS published for this airport.' : 'ATIS text is only available for US airports (FAA D-ATIS).'}</span></div>`;
+  if (u) { const rows = [['Landing', [...u.arr.keys()].map(k => k + (u.arr.get(k).size ? ' (' + [...u.arr.get(k)].join(', ') + ')' : ''))], ['Departing', [...u.dep]]].filter(([, v]) => v.length);
+    if (rows.length) h += `<div class="atis use"><i>Active runways</i><div class="rw">${rows.map(([w, v]) => `<span>${w}</span><b>${esc(v.join('  '))}</b>`).join('')}</div></div>`; }
+  if (d.metar && d.metar.raw) h += `<div class="atis"><i class="split">Weather${d.metar.cat ? ` <span class="m">${esc(d.metar.cat)}</span>` : ''}</i><div class="raw">${esc(d.metar.raw)}</div></div>`;
+  for (const x of xs) h += `<div class="atis"><i>${own.length && real(x) ? 'Real-world ' + (kind[x.type.slice(5)] ?? '').toLowerCase() : kind[real(x) ? x.type.slice(5) : x.type] ?? ''}ATIS${stamp(x)}</i><div class="raw">${esc(x.text)}</div></div>`;
+  if (!xs.length) h += `<div class="atis"><span class="dim">${has('servers') || SITE.network ? `No ATIS open here on ${esc(srvName())}.` : home[4] === 'US' ? 'No D-ATIS published for this airport.' : 'ATIS text is only available for US airports (FAA D-ATIS).'}</span></div>`;
   return h;
 }
 function procCard() {
   const ap = home && procs.get(home[0]);
-  if (!ap) return home && home[4] !== 'US' ? '<div class="pr"><i>Procedures are shown for US airports only (FAA CIFP).</i></div>' : '';
+  if (!ap) return home && home[4] !== 'US' ? '<div class="pr"><span class="dim">Procedures are shown for US airports only (FAA CIFP).</span></div>' : '';
   const u = procUse(home[0]), only = u && !scopes[0].L.allproc;
   const groups = [['sid', 'SIDs'], ['star', 'STARs'], ['approach', 'Approaches']].map(([k, label]) => {
     const on = n => u && u.use.has(k + '|' + n), picked = n => procSel && procSel[0] === home[0] && procSel[1] === k && procSel[2] === n;
     const names = [...new Set(ap.p.filter(r => r[0] === k).map(r => r[1]))].filter(n => !only || on(n) || picked(n)).sort();
     if (!names.length) return '';
     if (u) names.sort((a, b) => on(b) - on(a));      // the ones in use first
-    return `<i>${label}${u ? ` <span class="dim">· ${names.filter(on).length} in use${u.given ? '' : ' per the ATIS'}</span>` : ''}</i>` + names.map(n => `<span data-pk="${k}" data-pn="${esc(n)}" class="${procSel && procSel[0] === home[0] && procSel[1] === k && procSel[2] === n ? 'on' : on(n) ? 'use' : only ? 'off' : ''}">${esc(n)}</span>`).join('');
+    return `<i>${label}${u ? ` <span class="dim">· ${names.filter(on).length} ${u.given ? 'in use' : 'matching'}</span>` : ''}</i>` + names.map(n => `<span data-pk="${k}" data-pn="${esc(n)}" class="${procSel && procSel[0] === home[0] && procSel[1] === k && procSel[2] === n ? 'on' : on(n) ? 'use' : only ? 'off' : ''}">${esc(n)}</span>`).join('');
   }).join('');
-  return groups ? `<div class="pr">${groups}</div>` : '';
+  return groups ? `<h3>Procedures</h3><div class="pr">${groups}</div>` : '';
 }
 // the airport's FAA charts (d-TPP, this cycle): the diagram and the rest (SIDs, STARs, approaches, minimums, hot spots) as
 // PDFs to open from aeronav.faa.gov
@@ -2279,14 +2300,16 @@ function chartCard() {
   if (!home || !has('diagram') || !FAA_CC.includes(home[4])) return '';
   const c = charts.get(home[0]);
   if (!c) { loadCharts(home[0]); return ''; }
-  if (typeof c === 'string') return `<div class="pr"><i>FAA charts: ${c === 'pending' ? 'loading…' : 'couldn’t reach the FAA'}</i></div>`;
-  if (!c.charts.length) return '<div class="pr"><i>No FAA charts for this airport.</i></div>';
+  if (typeof c === 'string') return `<div class="pr"><span class="dim">FAA charts: ${c === 'pending' ? 'loading…' : 'couldn’t reach the FAA'}</span></div>`;
+  if (!c.charts.length) return '<div class="pr"><span class="dim">No FAA charts for this airport.</span></div>';
   const url = x => esc(c.base + c.cycle + '/' + x[2]);
   const grp = CH_GROUPS.map(([label, codes]) => {
     const xs = c.charts.filter(x => codes.includes(x[0])); if (!xs.length) return '';
-    return `<i>${label}</i>` + xs.map(x => `<a href="${url(x)}" target="_blank" rel="noopener">${esc(x[1])}</a>`).join('');
+    // a continuation page goes under its chart, as "Continuation 1"
+    return `<i>${label}</i>` + xs.map(x => { const m = /,\s*CONT\.\s*(\d+)$/i.exec(x[1]);
+      return `<a href="${url(x)}" target="_blank" rel="noopener"${m ? ` class="cont" title="${esc(x[1])}"` : ''}>${m ? 'Continuation ' + m[1] : esc(x[1])}</a>`; }).join('');
   }).join('');
-  return `<div class="ch"><div class="chh">FAA charts <span class="dim">· cycle ${esc(c.cycle)}</span></div><div class="pr">${grp}</div></div>`;
+  return `<div class="ch"><div class="chh">FAA charts <span class="dim">Cycle ${esc(c.cycle)}</span></div><div class="pr">${grp}</div></div>`;
 }
 // runways and procedures in use, read from the airport's ATIS: the landing and departing runways (checked against the
 // airport's runways), the approach types named for each landing runway, and SIDs or STARs named outright. A SID or STAR
@@ -2446,8 +2469,8 @@ function showRes() {
   const box = $('res');
   if (!sRes.length) { box.innerHTML = '<div style="cursor:default">Nothing found</div>'; box.style.display = 'block'; return; }
   box.innerHTML = sRes.map((a, i) => `<div data-i="${i}" class="${i === sIdx ? 'on' : ''}">` + (a.ac
-    ? `<b>${esc(a.cs || a.reg || String(a.id).toUpperCase())}</b>${[a.reg && a.reg !== a.cs ? a.reg : '', a.type, a.ground ? 'ground' : 'FL' + a3(a.alt)].filter(Boolean).map(esc).join(' · ')}`
-    : `<b>${esc(a[0])}</b>${a[1] ? esc(a[1]) + ' · ' : ''}${esc(a[2])}${a[3] ? ', ' + esc(a[3]) : ''} ${esc(a[4])}`) + '</div>').join('');
+    ? `<b>${esc(a.cs || a.reg || String(a.id).toUpperCase())}</b>${esc(a.type || '')}<small>${[a.reg && a.reg !== a.cs ? a.reg : '', a.ground ? 'ground' : 'FL' + a3(a.alt)].filter(Boolean).map(esc).join(' · ')}</small>`
+    : `<b>${esc(a[0])}</b>${esc(a[2])}<small>${a[1] ? `<span class="m">${esc(a[1])}</span> · ` : ''}${esc([a[3], a[4]].filter(Boolean).join(', '))}</small>`) + '</div>').join('');
   box.style.display = 'block';
   box.querySelectorAll('[data-i]').forEach(el => el.onmousedown = e => { e.preventDefault(); pick(sRes[+el.dataset.i]); });
 }
