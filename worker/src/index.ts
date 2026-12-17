@@ -11,6 +11,7 @@ import { ground } from "./ground";
 export { Data, Index, type Ap, type ApFull } from "./data";
 export * from "./geo";
 export { atis } from "./weather";
+export { hazards } from "./hazards";
 
 export interface Env {
   ASSETS: Fetcher;
