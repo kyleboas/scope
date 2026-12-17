@@ -61,7 +61,7 @@ Cloudflare above); leave it out for data that may only be kept in memory (Infini
 
 ```
 python3 scope/tools/build_site.py vatscope vatscope/dist     # add --no-charts to skip the FAA's 16 MB index
-cd vatscope && npx wrangler dev                              # or deploy; the site's workflow does on a push to main
+cd vatscope && npx wrangler dev                              # Cloudflare's Workers Builds deploys on a push to main
 ```
 
 ## Writing a site
