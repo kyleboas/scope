@@ -122,8 +122,8 @@
   .flt { position:absolute; right:8px; bottom:8px; z-index:2; display:flex; align-items:center; color:#444; font-size:11px; }
   .flt button { color:#555; font-size:11px; padding:4px 6px; }
   .flt button:hover, .flt button.on { color:#bbb; background:none; }
-  .flt.off button:not([data-h]) { color:#2e2e2e; pointer-events:none; }
-  .flt button[data-h] { margin-left:6px; }
+  .flt.off button:not([data-h]):not([data-t]) { color:#2e2e2e; pointer-events:none; }
+  .flt button[data-h], .flt button[data-t] { margin-left:6px; }
   .flt button[data-h].na { color:#2e2e2e; pointer-events:none; }
   .views [data-layers] { display:flex; align-items:center; } .views [data-layers] svg { width:14px; height:14px; }
   .layers { position:absolute; left:8px; bottom:38px; z-index:3; background:var(--bg); border:1px solid var(--line); border-radius:10px;
@@ -351,7 +351,7 @@
   <div id="tlbar" hidden></div>
   <div id="idle">Paused after a while without input.<br>Tap anywhere to resume.</div>
   <div class="flt" id="flt" title="Pick an airport, then show only its arrivals and/or departures. OTHERS: what the aircraft it leaves out look like">
-    <button data-f="all">ALL</button><button data-f="arr">ARR</button><button data-f="dep">DEP</button><button data-f="both">ARR+DEP</button><button data-h title="The aircraft left out by ARR / DEP (click to change): grey with a dim data tag, grey with a short tag (altitude and wake category), grey dots without tags, or hidden">OTHERS TAGS</button>
+    <button data-f="all">ALL</button><button data-f="arr">ARR</button><button data-f="dep">DEP</button><button data-f="both">ARR+DEP</button><button data-h title="The aircraft left out by ARR / DEP (click to change): grey with a dim data tag, grey with a short tag (altitude and wake category), grey dots without tags, or hidden">OTHERS TAGS</button><button data-t id="fltTags" hidden title="Data tags while zoomed out past 60 nm: on or off (the layers' &quot;Zoomed out past 60 nm&quot;)">TAGS</button>
   </div>
 </div>
 <div id="side">
@@ -1865,7 +1865,8 @@ function frame() {
     if (!s.cv.width || !s.cv.height || !s.el.offsetWidth) continue;
     use(s); setFrame();
     const key = [view.lat.toFixed(5), view.lon.toFixed(5), view.half.toFixed(4), cv.width, cv.height, !!LINES, !!CENTERS, !!AIRSPACE, MAJOR.length, areaAps.size, procs.size, groundGen, atcGen, JSON.stringify(L), procSel && procSel.join(), home && home[0], apt && apt[0], S && S.center && S.center.join(), S && S.nm].join();
-    if (key !== s.key) { s.key = key; drawMap(); const g = asdeK() > .5; s.el.classList.toggle('asde', g); if (s === scopes.filter(t => t.el.offsetWidth).pop()) $('flt').classList.toggle('asde', g); }
+    if (key !== s.key) { s.key = key; drawMap(); const g = asdeK() > .5; s.el.classList.toggle('asde', g); if (s === scopes.filter(t => t.el.offsetWidth).pop()) { $('flt').classList.toggle('asde', g);
+      const tb = $('fltTags'); tb.hidden = !L.tags || view.half <= TAG_ALL_NM; tb.classList.toggle('on', L.fartags !== false); } }   // TAGS: only zoomed out, where it does something
     ctx.drawImage(map, 0, 0);
     tagReset(s); drawWx(); drawWorld(); drawBoats(); drawFlight(); fhDraw(); drawAircraft(); tagDone(s); if (measure && measure.s === s) drawMeasure();
     s.drawn = drawn;
@@ -2759,6 +2760,10 @@ function renderFlt() {
 }
 document.querySelector('#flt [data-h]').onclick = () => {
   oth = OTH[(OTH.indexOf(oth) + 1) % OTH.length]; localStorage.setItem(KEY + '.oth', oth); renderFlt(); worldGen++;
+};
+$('fltTags').onclick = () => {        // the layers' "Zoomed out past 60 nm" under Data tags, in every scope
+  const on = cur.L.fartags === false;
+  for (const sc of scopes) { const i = sc.el.querySelector('.layers [data-l=fartags]'); if (i && i.checked !== on) { i.checked = on; i.dispatchEvent(new Event('change', { bubbles: true })); } }
 };
 document.querySelectorAll('#flt [data-f]').forEach(b => b.onclick = () => {
   flt = b.dataset.f; localStorage.setItem(KEY + '.flt', flt); renderFlt(); worldGen++;
