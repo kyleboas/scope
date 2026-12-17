@@ -24,7 +24,9 @@ from urllib.parse import parse_qs
 from scope import core
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SITE, P, STATIC = {}, {}, {}          # the site's settings, its providers, path -> (body, gzipped, type, etag)
+SITE, P, STATIC = {}, {}, {}          # the site's settings, its providers, path -> (body, gzipped, type, etag, cache)
+GEO = {}                              # map file name -> its versioned path (/live/lines.<hash>.bin), given to the page
+FOREVER = "public, max-age=31536000, immutable"   # a versioned file never changes: a deploy that changes it changes its name
 AIRPORTS = PROCS = GROUND = DIAGRAMS = None
 # the page polls traffic every 2 s; everyone looking at the same area gets the same answer object from the site's
 # cache, so its JSON and gzip are made once and sent to all of them. Answers live this long at Cloudflare's edge
@@ -167,6 +169,53 @@ def load(site_dir):
     init(mod.SITE, mod.providers)
 
 
+def pack(obj):
+    """The page's map files, packed: about half the size of their JSON, gzipped (lines.json 410 -> 150 kB). The JSON with
+    each long list of numbers (a flat [lon, lat, ...] line) swapped for {"$": its length}, then those numbers in order as
+    whole numbers (x 10^s, the fewest decimals that keep every one exact) less the one two before (lon from lon, lat from
+    lat), zigzagged into varints. Layout: header length (4 bytes, little-endian), header JSON {"s": s, "d": ...}, varints.
+    The page's geo() undoes it; JSON.parse gives the same numbers back, since n / 10^s rounds to what the JSON said."""
+    lists = []
+    def find(x):
+        if isinstance(x, dict):
+            assert not any(k.isdigit() for k in x), "a digit key comes first in JS, out of order"   # the page walks in its order
+            for v in x.values():
+                find(v)
+        elif isinstance(x, list):
+            if len(x) >= 4 and all(type(v) in (int, float) for v in x):
+                lists.append(x)
+            else:
+                for v in x:
+                    find(v)
+    find(obj)
+    nums = [v for x in lists for v in x]
+    s = next((k for k in range(7) if all(round(v * 10 ** k) / 10 ** k == v for v in nums)), None)
+    if s is None:                      # more decimals than are worth packing: the JSON as it is
+        lists = []
+        s = 0
+    keep, out = {id(x) for x in lists}, bytearray()
+    def walk(x):
+        if isinstance(x, dict):
+            return {k: walk(v) for k, v in x.items()}
+        if not isinstance(x, list):
+            return x
+        if id(x) not in keep:
+            return [walk(v) for v in x]
+        prev = [0, 0]
+        for i, v in enumerate(x):
+            n = round(v * 10 ** s)
+            d = n - prev[i & 1]
+            prev[i & 1] = n
+            d = d * 2 if d >= 0 else -d * 2 - 1
+            while d >= 0x80:
+                out.append(d & 0x7F | 0x80)
+                d >>= 7
+            out.append(d)
+        return {"$": len(x)}
+    head = json.dumps({"s": s, "d": walk(obj)}, separators=(",", ":")).encode()
+    return len(head).to_bytes(4, "little") + head + bytes(out)
+
+
 def init(site, providers):
     """Set the server up for a site: its SITE dict and providers() (see the README). load() calls this for a
     site directory; another server can call it to serve a site in its own process (atc-at-home's dashboard
@@ -179,14 +228,21 @@ def init(site, providers):
     GROUND = core.Ground(AIRPORTS)
     DIAGRAMS = core.Diagrams(AIRPORTS)
     feats = ["procs", "ground", "diagram"] + [k for k in ("world", "routes", "atis") if P.get(k)] + list(P.get("features", []))
-    client = {k: v for k, v in SITE.items() if k not in ("old_hosts", "port")} | {"features": feats}
+    files = {}
+    # map files, as JSON at their old paths (the iOS app reads major.json) and packed at versioned paths for the page,
+    # which the browser and Cloudflare (it caches .bin) keep for good: a returning visitor downloads none of them
+    geo = {f: open(os.path.join(HERE, "web", "geo", f + ".json"), "rb").read() for f in ("lines", "ksfo", "centers", "airspace")}
+    geo["major"] = json.dumps(AIRPORTS.major, separators=(",", ":")).encode()
+    for f, body in geo.items():
+        files["/live/%s.json" % f] = (body, "application/json")
+        packed = pack(json.loads(body))
+        GEO[f] = "/live/%s.%s.bin" % (f, hashlib.sha1(packed).hexdigest()[:12])
+        files[GEO[f]] = (packed, "application/octet-stream")
+    client = {k: v for k, v in SITE.items() if k not in ("old_hosts", "port")} | {"features": feats, "geo": dict(GEO)}
     page = open(os.path.join(HERE, "web", "scope.html"), encoding="utf-8").read()
     page = page.replace("<title>livescope</title>", f"<title>{html.escape(SITE['title'])}</title>", 1)
     page = page.replace("<script>\n", "<script>\nconst SITE = " + json.dumps(client).replace("</", "<\\/") + ";\n", 1).encode()
-    files = {"/": (page, "text/html; charset=utf-8"), "/live": (page, "text/html; charset=utf-8")}
-    for f in ("lines.json", "ksfo.json", "centers.json", "airspace.json"):
-        files["/live/" + f] = (open(os.path.join(HERE, "web", "geo", f), "rb").read(), "application/json")
-    files["/live/major.json"] = (json.dumps(AIRPORTS.major, separators=(",", ":")).encode(), "application/json")
+    files["/"] = files["/live"] = (page, "text/html; charset=utf-8")
     # the scope logo: browser tab, home screen (iOS rounds apple-touch-icon itself; the PNGs are square, full-bleed)
     for f, ctype in (("favicon.ico", "image/x-icon"), ("icon.svg", "image/svg+xml"), ("apple-touch-icon.png", "image/png"),
                      ("icon-192.png", "image/png"), ("icon-512.png", "image/png")):
@@ -198,8 +254,10 @@ def init(site, providers):
                   {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
                   {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}],
     }).encode(), "application/manifest+json")
+    versioned = set(GEO.values())
     for path, (body, ctype) in files.items():
-        STATIC[path] = (body, gzip.compress(body, 9), ctype, '"%s"' % hashlib.sha1(body).hexdigest()[:16])
+        STATIC[path] = (body, gzip.compress(body, 9), ctype, '"%s"' % hashlib.sha1(body).hexdigest()[:16],
+                        FOREVER if path in versioned else "no-cache")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -255,17 +313,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"ok": True})
         if path == "/index.html":
             path = "/"
+        old = path.startswith("/live/") and path.endswith(".bin") and path not in STATIC and path[6:].split(".")[0]
+        if old in GEO:                         # a page from before a deploy asking for the old version: today's, not kept for good
+            body, gz, ctype, etag, _ = STATIC[GEO[old]]
+            return self.send(200, body, ctype, gz=gz, cache="no-cache", etag=etag)
         if path in STATIC:
-            # the browser keeps the page and its map data and asks each visit whether they changed (a 304 when not:
-            # a deploy changes them), instead of downloading about 1 MB again every time
-            body, gz, ctype, etag = STATIC[path]
+            # the browser keeps the page and asks each visit whether it changed (a 304 when not: a deploy changes it); the
+            # map files it names are versioned, so it keeps those for good and doesn't even ask
+            body, gz, ctype, etag, cache = STATIC[path]
             if etag in (self.headers.get("If-None-Match") or ""):
                 self.send_response(304)
                 self.send_header("ETag", etag)
-                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Cache-Control", cache)
                 self.end_headers()
                 return
-            return self.send(200, body, ctype, gz=gz, cache="no-cache", etag=etag)
+            return self.send(200, body, ctype, gz=gz, cache=cache, etag=etag)
         q = parse_qs(qs)
         f = lambda k, d=0.0: float((q.get(k) or [d])[0])       # noqa: E731
         s = lambda k, n=12: (q.get(k) or [""])[0][:n]          # noqa: E731
