@@ -39,6 +39,31 @@ The page's map files (coastlines, borders, centers, airspace, the airport list) 
 (`immutable`): returning visitors download none of them, and Cloudflare caches `.bin` by default. The JSON stays at
 `/live/*.json` for anything else that reads it (livescope's iOS app reads `major.json`).
 
+## Cloudflare Workers
+
+A site can also run as a Cloudflare Worker, with no server of its own. `tools/build_site.py` writes what
+`server.py` would hold: the page, its packed map files and icons (served as Workers static assets, so they never
+reach the Worker's code), and the airports, procedures and FAA chart index cut into small files under `_data/`
+(airports in 5-degree tiles, procedures one file per airport, charts by the ident's first two letters), which the
+Worker reads only as a request needs them. `worker/src/` is the Worker: the same `/api/live` endpoints, with the same
+answers. Ground maps go in an R2 bucket bound as `GROUND`, or this Cloudflare location's cache without one.
+
+A site's own data comes from a provider in TypeScript, as `providers()` in `site.py` does for the Python server:
+
+```ts
+import { scope } from "../../scope/worker/src";
+export default scope(env => ({ maxNm: 400, traffic: (c, lat, lon, nm, kw) => ..., world: ..., atis: ..., endpoints: {...} }));
+```
+
+`edge` sets how many seconds an answer may be shared from the location's cache (what `s-maxage` asked of
+Cloudflare above); leave it out for data that may only be kept in memory (Infinite Flight's). vatscope was the first
+(`worker/` and `wrangler.jsonc` there): check scope out beside the site, then
+
+```
+python3 scope/tools/build_site.py vatscope vatscope/dist     # add --no-charts to skip the FAA's 16 MB index
+cd vatscope && npx wrangler dev                              # or deploy; the site's workflow does on a push to main
+```
+
 ## Writing a site
 
 A site is a directory (normally its own repo) with `site.py`. The server puts scope and the site's
@@ -136,7 +161,8 @@ scope/hazards.py SIGMETs, G-AIRMETs, CWAs and PIREPs (aviationweather.gov) for t
 web/scope.html   the shared client (canvas, no build step)
 web/geo/         coastlines/borders/states (Natural Earth) and KSFO finals
 livedata/        airports (OurAirports), procedures (FAA CIFP); ground/ is written at runtime
-tools/           builders for livedata/ and web/geo/
+tools/           builders for livedata/ and web/geo/; build_site.py builds a site for Cloudflare Workers
+worker/src/      the Cloudflare Worker: server.py's /api/live endpoints from build_site.py's files
 ```
 
 Not for navigation. Licences and data sources: [NOTICE.md](NOTICE.md). The code is MIT ([LICENSE](LICENSE)).

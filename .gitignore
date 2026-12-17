@@ -4,3 +4,4 @@ livedata/ground/
 .DS_Store
 livedata/timelapse/
 livedata/diagrams/
+worker/node_modules/
