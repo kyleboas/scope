@@ -21,9 +21,21 @@ export function gcDest(lat: number, lon: number, brg: number, nm: number): [numb
   return [deg(p2), ((deg(l2) + 540) % 360) - 180];
 }
 
-/** Python's round(): halves to even, so a site's numbers match what server.py sent */
+/** Python's round(): the exact value rounded, halves to even, so a site's numbers match what server.py sent
+ *  (toFixed rounds the exact binary value too, x * 10 ** nd wouldn't: 37.710175 is 37.71017499..., so 37.71017) */
 export function pyRound(x: number, nd = 0): number {
-  const m = 10 ** nd, v = x * m, f = Math.floor(v), d = v - f;
-  const r = d > 0.5 || (d === 0.5 && f % 2 !== 0) ? f + 1 : f;
-  return r / m;
+  if (nd === 0) {
+    const f = Math.floor(x), d = x - f;
+    return d > 0.5 || (d === 0.5 && f % 2 !== 0) ? f + 1 : f;
+  }
+  if (!Number.isFinite(x) || Math.abs(x) >= 1e15) return x;
+  const a = Math.abs(x), m = 10 ** nd, v = a * m, f = Math.floor(v);
+  if (Math.abs(v - f - 0.5) > 1e-6) return (x < 0 ? -1 : 1) * (v - f > 0.5 ? f + 1 : f) / m;   // not near a half: x * m will do
+  const full = a.toFixed(100), dot = full.indexOf(".");
+  let r = Number(a.toFixed(nd));                                   // a tie goes up here
+  if (/^50*$/.test(full.slice(dot + 1 + nd))) {                    // an exact tie: to the even one
+    const down = full.slice(0, dot + 1 + nd);
+    if (Number(down[down.length - 1]) % 2 === 0) r = Number(down);
+  }
+  return x < 0 ? -r : r;
 }
