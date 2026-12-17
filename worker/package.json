@@ -1,0 +1,13 @@
+{
+  "name": "scope-worker",
+  "private": true,
+  "type": "module",
+  "description": "scope's server for Cloudflare Workers: a site's worker imports src/index.ts",
+  "scripts": {
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20251201.0",
+    "typescript": "^5.6.0"
+  }
+}
