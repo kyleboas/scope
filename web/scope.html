@@ -1400,7 +1400,7 @@ function drawWorld() {
       if (gnd && !L.ground) continue;
       const dt = Math.min(1200, Math.max(0, t - ts)), p = !gnd && gs > 30 ? dest(la, lo, trk, gs / 3600 * dt) : [la, lo];
       if (inLive && gc(p[0], p[1], inLive[0], inLive[1]) < inLive[2]) continue;
-      const fo = fOn && !fltWant(flowCs.get(String(r[7] || '').trim().toUpperCase()));   // ARR / DEP filter: the rest are grey
+      const fo = fOn && !fltWant(worldFlow(r));   // ARR / DEP filter: the rest are grey
       const m = othOf(fo, !gnd && !altOk(alt * 100, false));                           // (or hidden, or untagged: OTHERS and the altitude filter's setting)
       if (m === 'hide') continue;
       const w = { p, r, m, k: fo ? 1 : gnd ? 2 : altOk(alt * 100, false) ? 0 : 1 };   // 0 shown, 1 outside the altitude (or ARR / DEP) filter, 2 on the ground
@@ -1409,7 +1409,7 @@ function drawWorld() {
     if (L.est) for (const r of WORLD.est || []) {  // estimated: out of every receiver's range (oceans), carried on by the server
       if (live.has(r[0])) continue;
       const [, la, lo, trk, gs, alt, ts] = r, dt = Math.min(1200, Math.max(0, t - ts)), p = dest(la, lo, trk, gs / 3600 * dt);
-      const fo = fOn && !fltWant(flowCs.get(String(r[7] || '').trim().toUpperCase()));
+      const fo = fOn && !fltWant(worldFlow(r));
       const m = othOf(fo, !altOk(alt * 100, false));
       if (m === 'hide') continue;
       const w = { p, r, m, k: altOk(alt * 100, false) && !fo ? 3 : 4, est: true };
@@ -2601,6 +2601,13 @@ const flowMem = new Map();             // id -> ['arr' | 'dep' | 'gnd', Date.now
 const flowCs = new Map();              // callsign -> 'arr' | 'dep', so the worldwide dots (zoomed out) can be told apart too
 const fltOn = () => flt !== 'all' && !!home;
 const fltWant = f => (f === 'arr' && flt !== 'dep') || (f === 'dep' && flt !== 'arr');
+// a worldwide dot's 'arr' / 'dep': as the live feed last had it, else from the origin and destination a site puts after
+// its ground flag (r[9], r[10]: infinitescope's filed plans), so arrivals far past the live feed are picked out too
+function worldFlow(r) {
+  const f = flowCs.get(String(r[7] || '').trim().toUpperCase()); if (f || !home) return f;
+  const id = home[0].toUpperCase();
+  return r[10] && r[10] === id ? 'arr' : r[9] && r[9] === id ? 'dep' : undefined;
+}
 function brg(lat1, lon1, lat2, lon2) {
   const p1 = lat1 * D2R, p2 = lat2 * D2R, dl = (lon2 - lon1) * D2R;
   return (Math.atan2(Math.sin(dl) * Math.cos(p2), Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)) / D2R + 360) % 360;
