@@ -2572,7 +2572,9 @@ async function poll() {
   const aroundHome = fltOn() && viewNm() > MAX_LIVE_NM * 1.05;
   // zoomed out past the feed with an aircraft picked (or wanted): it's asked around that aircraft instead, so it stays live without zooming in
   const pid = wantSel || sel, pa = pid && S && S.aircraft.find(o => o.id === pid);
-  const aroundSel = !aroundHome && viewNm() > MAX_LIVE_NM * 1.05 ? (pa ? [pa.lat, pa.lon] : wantAt && wantAt.id === pid ? [wantAt.lat, wantAt.lon] : null) : null;
+  const selAt = viewNm() > MAX_LIVE_NM * 1.05 ? (pa ? [pa.lat, pa.lon] : wantAt && wantAt.id === pid ? [wantAt.lat, wantAt.lon] : null) : null;
+  const aroundSel = !aroundHome ? selAt : null;
+  // with the ARR / DEP filter's area asked instead, one picked past it is asked too (below), so a tapped dot is still selected
   const worldOnly = !RP && has('world') && WORLD && WORLD.ok && !sel && !wantSel && !aroundHome && eachScope(worldShown).every(Boolean);
   if (RP) { loadRoutes(); loadGround(); setGroundNote(); }
   else if (worldOnly) { S = { ok: true, t: Date.now() / 1000, src: S && S.src, srv: S && S.srv, aircraft: [] };
@@ -2585,6 +2587,7 @@ async function poll() {
     // a split scope showing somewhere past that (its own airport, or panned away): its area is asked too, and merged in
     const more = eachScope(o => o !== scopes[0] && viewNm() <= MAX_LIVE_NM * 1.05 && gc(view.lat, view.lon, la0, lo0) + viewNm() > nm0
       ? [view.lat, view.lon, Math.max(10, Math.min(250, viewNm() * 1.05))] : null).filter(Boolean);
+    if (aroundHome && selAt && gc(selAt[0], selAt[1], la0, lo0) > nm0 - 30) more.push([selAt[0], selAt[1], 60]);
     const live = (la, lo, n) => fetchJson(`/api/live?${srvQ()}${liveGrid(la, lo, n)}`);
     const [s, ...ex] = await Promise.all([live(la0, lo0, nm0), ...more.map(m => live(...m).catch(() => null))]);
     s.areas = [[la0, lo0, nm0]];
