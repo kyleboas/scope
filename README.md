@@ -34,6 +34,11 @@ with `s-maxage=5`, and the page asks for traffic on a fixed grid of areas, so ev
 asks the same URL. Cloudflare doesn't cache JSON by default: a Cache Rule for those two paths (eligible for cache,
 edge TTL from the origin's Cache-Control) lets it answer most polls itself.
 
+The page's map files (coastlines, borders, centers, airspace, the airport list) are packed by `server.py` from
+`web/geo/*.json` at startup and served at versioned paths (`/live/lines.<hash>.bin`) that are cached for a year
+(`immutable`): returning visitors download none of them, and Cloudflare caches `.bin` by default. The JSON stays at
+`/live/*.json` for anything else that reads it (livescope's iOS app reads `major.json`).
+
 ## Writing a site
 
 A site is a directory (normally its own repo) with `site.py`. The server puts scope and the site's
