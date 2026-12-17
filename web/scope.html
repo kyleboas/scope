@@ -441,14 +441,14 @@ const LAYERS = [['#', 'Procedures'], ['sid', 'SIDs'], ['star', 'STARs'], ['appro
                 ['taxi', 'Ground maps'], ['taxinames', 'Taxiway names', 'taxi'], ['gatenames', 'Gate and terminal names', 'taxi'],
                 ['#', 'Map'], ['states', 'State and province lines'], ['borders', 'Borders'], ['coast', 'Coastlines'],
                 ['centers', 'Center airspaces (ARTCCs and FIRs)'], ['ctrnames', 'Names', 'centers'],
-                ['#', 'Traffic'], ['tags', 'Data tags'], ['aprontags', 'On aircraft on aprons', 'tags'], ['plan', "Selected flight's route"], ['trails', 'History trails'],
+                ['#', 'Traffic'], ['tags', 'Data tags'], ['fartags', 'Zoomed out past 60 nm', 'tags'], ['aprontags', 'On aircraft on aprons', 'tags'], ['plan', "Selected flight's route"], ['trails', 'History trails'],
                 ['ptl', 'One-minute track lines'], ['fltrails', 'On filtered-out aircraft', 'trails ptl'], ['othop', 'Filtered-out aircraft opacity'], ['ground', 'Ground traffic'], ['boats', 'Boats (AIS)'],
                 ['world', 'Worldwide when zoomed out'], ['est', 'Estimated over the oceans'],
                 ['#', 'Weather'], ['radar', 'Radar'], ['sigmet', 'SIGMETs'], ['airmet', 'G-AIRMETs (US)'], ['cwa', 'Center weather advisories (US)'],
                 ['pirep', 'PIREPs'], ['airep', 'With airline position reports (AIREPs)', 'pirep']];
 const WX_KEYS = ['sigmet', 'airmet', 'cwa', 'pirep', 'airep'];
 const L_DEFAULT = { star:true, approach:true, sid:true, allproc:false, nearby:false, fixes:false, fixnames:false, rings:true, ilsnames:false, airports:true, aptnames:false, small:true, runways:true,
-            finals:true, taxi:true, taxinames:false, gatenames:false, states:true, borders:true, coast:true, centers:false, ctrnames:true, airspace:false, asalt:true, plan:true, trails:true, ptl:true, fltrails:true, tags:true, aprontags:false, ground:true, boats:false, world:true, est:true, basemap:'',
+            finals:true, taxi:true, taxinames:false, gatenames:false, states:true, borders:true, coast:true, centers:false, ctrnames:true, airspace:false, asalt:true, plan:true, trails:true, ptl:true, fltrails:true, tags:true, fartags:true, aprontags:false, ground:true, boats:false, world:true, est:true, basemap:'',
             radar:false, sigmet:false, airmet:false, cwa:false, pirep:false, airep:false };
 const APT_FAR = 150;                   // view half-width (nm) past which only the picked airport is drawn
 const MAX_LIVE_NM = 250, HALF_MIN = 0.05, HALF_GLOBE = R_NM * 1.12;
@@ -1237,6 +1237,8 @@ function uiBoxes(s) {
 // over the map is left off without turning off the rest. A soft one (force 2: a filtered-out aircraft's dim tag) never turns them
 // off: it is left off wherever it would cover another, and the others are drawn over it
 const TAG_ALL_NM = 60;
+// data tags drawn at this zoom: off past TAG_ALL_NM with the layers' "Zoomed out past 60 nm" unticked (the selected, hovered and emergencies keep theirs)
+const tagsAt = () => L.tags && (L.fartags !== false || view.half <= TAG_ALL_NM);
 const TAG_EDGE_L = 160, TAG_EDGE_B = 40;   // css px: how far a dot past the left / bottom edge can be with its tag (to its upper right) still in view
 const tagInView = (x, y, z) => { const d = dpr(); return z >= 0 && x >= -TAG_EDGE_L * d && y >= -8 * d && x <= P0.w && y <= P0.h + TAG_EDGE_B * d; };
 let tagShow = true, tagMiss = 0;
@@ -1296,10 +1298,10 @@ function drawAircraft() {
     if (out) ctx.fillStyle = '#5a5a5a', ctx.beginPath(), ctx.arc(px, py, (far ? 1.4 : 2) * d, 0, 7), ctx.fill();
     if (out && om !== 'tag') {                                // SHORT: a short tag (altitude and wake category); DOTS: none
       const st = a3(a.alt) + (CWT[a.type] ? '  ' + CWT[a.type] : '');
-      if (L.tags && om === 'short' && !far && !a.ground && tagFits(px - 3*d, py - 6*d, px + (14 + st.length * .62 * TAG(10)) * d, py + 6*d, 2)) { tagNow.add(a.id); shortTag(px, py, st, COL.dbDim); }
+      if (tagsAt() && om === 'short' && !far && !a.ground && tagFits(px - 3*d, py - 6*d, px + (14 + st.length * .62 * TAG(10)) * d, py + 6*d, 2)) { tagNow.add(a.id); shortTag(px, py, st, COL.dbDim); }
       continue;
     }
-    const keep = fOn && L.tags && matches(a) && (flowOf(a) === 'arr' || flowOf(a) === 'dep');      // one the ARR / DEP filter picked: tagged whatever the zoom
+    const keep = fOn && tagsAt() && matches(a) && (flowOf(a) === 'arr' || flowOf(a) === 'dep');      // one the ARR / DEP filter picked: tagged whatever the zoom
     const blend = far && worldShown() && !isSel && !isHov && !emer && !keep;   // zoomed out with the worldwide dots: look like them
     const cst = coasting(a);                                  // a coast track: a hollow ring and a dim tag with CST
     if (!out && cst) { ctx.strokeStyle = emer ? COL.alert : isSel ? COL.sel : COL.dbDim; ctx.lineWidth = 1.2 * d;
@@ -1316,7 +1318,7 @@ function drawAircraft() {
       ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     } else { ctx.beginPath(); ctx.arc(px, py, (a.ground && !isSel && !isHov ? (far ? 1 : view.half > 6 ? 1.5 : 2.4) : blend ? 1.3 : far ? 1.6 : 2.4) * d, 0, 7); ctx.fill(); }
     }
-    if ((far || !L.tags) && !isSel && !isHov && !emer && !keep) continue;
+    if ((far || !tagsAt()) && !isSel && !isHov && !emer && !keep) continue;
     if (a.ground && view.half > 1.5 && !isSel && !isHov && !emer) continue;
     if (a.ground && !L.aprontags && !isSel && !isHov && !emer && onApron(la, lo)) continue;   // parked or pushing back: no tag
     // data block: callsign, then altitude (hundreds of feet) with a climb/descent arrow and ground speed (tens of knots)
@@ -1431,7 +1433,7 @@ function drawWorld() {
   }
   ctx.globalAlpha = 1;
   const fOn = fltOn();
-  if (L.tags && (view.half <= 300 || fOn)) {     // zoomed in (playing back the past): tag the dots like live traffic; ARR / DEP filter: only its own, at any zoom
+  if (tagsAt() && (view.half <= 300 || fOn)) {     // zoomed in (playing back the past): tag the dots like live traffic; ARR / DEP filter: only its own, at any zoom
     ctx.font = FONT(TAG(11)); ctx.lineWidth = d; let n = 0; const wl = (TAG(11) + 2) * d, fs = TAG(11), wk = w => 'w' + w.r[0];
     for (const w of pts.slice().sort((p, q) => (p.k === 1 || p.k === 4) - (q.k === 1 || q.k === 4) || tagFirst(wk)(p, q))) {   // the dim ones last
       const wo = w.k === 1 || w.k === 4;         // filtered out: a full tag only with TAGS, in dim green, never forced, not zoomed far out
@@ -1470,6 +1472,21 @@ function drawWorld() {
     ctx.font = FONT(TAG(11)); ctx.fillText(cs || hex.toUpperCase(), lx + 3*d, ly - 2*d);
     ctx.fillText(gnd === 1 ? 'GND' : a3(alt * 100) + ' ' + String(Math.round(gs / 10)).padStart(2, '0'), lx + 3*d, ly - 2*d + (TAG(11) + 2) * d);
   }
+}
+function hitWorldAll(mx, my, r) {    // every worldwide dot within r px, nearest first
+  const R = r * dpr(), out = [];
+  for (const w of worldPts()) { const [x, y, z] = proj(w.p[0], w.p[1]); if (z < 0) continue; const dd = Math.hypot(x - mx, y - my); if (dd < R) out.push([dd, w]); }
+  return out.sort((p, q) => p[0] - q[0]).map(x => x[1]);
+}
+// a worldwide dot as a row in the tap menu: what pickMenu shows, and the dot itself (a.w) to pick it by
+const worldAc = w => ({ id: w.r[0], cs: String(w.r[7] || '').trim() || String(w.r[0]).toUpperCase(), alt: w.r[5] * 100, ground: w.r[8] === 1, w });
+// a tapped aircraft: a live one is selected; a worldwide dot (zoomed out, no live feed there) is selected where it is,
+// the view left alone; the feed is asked around it (see poll) and it's selected once the feed has it
+function selectAc(a) {
+  if (!a.w) { select(a.id); return; }
+  const id = a.id; wantAt = { id, lat: a.w.p[0], lon: a.w.p[1] };
+  if (S && S.aircraft.some(o => o.id === id)) { wantSel = null; select(id); } else { select(null); wantSel = id; }
+  viewChanged(true);
 }
 function hitWorld(mx, my) {
   let best = null, bd = 10 * dpr();
@@ -1607,7 +1624,7 @@ function drawWx() {
     ctx.globalAlpha = 1;
   }
   if (!L.pirep) return;
-  const tags = L.tags && view.half <= 80, r = 3.2 * d;
+  const tags = tagsAt() && view.half <= 80, r = 3.2 * d;
   for (const p of WX.pireps) {
     if (!pirepShown(p)) continue;
     const [x, y, z] = proj(p[0], p[1]); if (z < 0 || x < -10 || y < -10 || x > P0.w + 10 || y > P0.h + 10) continue;
@@ -1946,18 +1963,15 @@ function endPointer(e) {
   const tapT = performance.now(), dbl = touch && lastTap && tapT - lastTap.t < 400 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30;
   lastTap = touch && !dbl ? { t:tapT, x:e.clientX, y:e.clientY } : null;
   if (dbl && acs.length) { acMenu(e.clientX, e.clientY, acs, active); return; }
+  // zoomed out, the worldwide dots count as aircraft too (a wider target on touch), so an airport under the finger doesn't win every tap
+  if (!acs.length && worldPts().length && worldDrawn()) acs.push(...hitWorldAll(mx, my, touch ? 22 : 10).map(worldAc));
   const aps = near && acs.length ? [] : hitAirports(mx, my, near ? 14 : touch ? 30 : 22);
-  if (aps.length + acs.length > 1) { pickMenu(e.clientX, e.clientY, aps, acs); return; }
+  // (only worldwide dots under it: the nearest is picked, no menu; thousands of them, zoomed out, would open one on every tap)
+  if (aps.length + acs.length > 1 && (aps.length || !acs[0].w)) { pickMenu(e.clientX, e.clientY, aps, acs); return; }
   boatSel = null;
   if (aps.length) { pickAirport(aps[0]); return; }
-  if (acs.length) { select(acs[0].id); return; }
+  if (acs.length) { selectAc(acs[0]); return; }
   const bt = hitBoat(mx, my, touch ? 22 : 12); if (bt) { boatSel = bt.b[0]; return; }
-  // zoomed out, the dots are the worldwide picture (no live feed): one is selected where it is, the view left alone;
-  // the feed is asked around it (see poll) and it's selected once the feed has it
-  const w = worldPts().length && worldDrawn() ? hitWorld(mx, my) : null;
-  if (w) { const id = w.r[0]; wantAt = { id, lat: w.p[0], lon: w.p[1] };
-    if (S && S.aircraft.some(o => o.id === id)) { wantSel = null; select(id); } else wantSel = id;
-    viewChanged(true); return; }
   select(null); wantSel = null;
   const ca = hitCenter(mx, my); if (ca) { centerOpen(e.clientX, e.clientY, ca); return; }
   setCtrHi(null);
@@ -1988,7 +2002,7 @@ function pickMenu(x, y, aps, acs) {
   m.onpointerover = ev => { const t = ev.target.closest('[data-pc]'); hover = t ? C[+t.dataset.pc].id : null; };
   m.onpointerleave = () => { hover = null; };
   m.onclick = ev => { const t = ev.target.closest('[data-pa],[data-pc]'); if (!t) return; pickClose();
-    if (t.dataset.pa) pickAirport(A[+t.dataset.pa]); else select(C[+t.dataset.pc].id); };
+    if (t.dataset.pa) pickAirport(A[+t.dataset.pa]); else selectAc(C[+t.dataset.pc]); };
 }
 function menuAt(m, x, y) {
   m.hidden = false;
