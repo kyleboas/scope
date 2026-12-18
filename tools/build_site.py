@@ -13,6 +13,7 @@ pieces a request needs, so it never holds the whole world's airports at once the
   public/_data/tiles/LA_LO.json  the airports (with runways, ILS and frequencies) in each 5 x 5 degree square: area() and one()
   public/_data/procs/        index.json [[ICAO, lat, lon]] and ICAO.json, each airport's SIDs, STARs and approaches
   public/_data/charts/       cycle.json and XX.json, the FAA d-TPP charts of the airports whose ident starts XX
+  public/_data/aircraft.json livedata/aircraft.json: ICAO type codes and address blocks, for aircraft cards (src/aircraft.ts)
 
 The Worker answers requests for _data/ with a 404: only it reads them (through its ASSETS binding).
 """
@@ -74,6 +75,9 @@ def main():
         tiles.setdefault(tile(a[5], a[6]), []).append(a)
     for k, rows in tiles.items():
         dump(os.path.join(pub, "_data", "tiles", k + ".json"), rows)
+
+    # aircraft types and the countries' address blocks, for sites with real ADS-B traffic (aircraft cards)
+    shutil.copyfile(os.path.join(HERE, "livedata", "aircraft.json"), os.path.join(pub, "_data", "aircraft.json"))
 
     # procedures: where each airport is, and each one's own file
     P = server.PROCS

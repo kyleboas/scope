@@ -12,6 +12,7 @@ export { Data, Index, type Ap, type ApFull } from "./data";
 export * from "./geo";
 export { atis } from "./weather";
 export { hazards } from "./hazards";
+export { Lookup, type TypeInfo } from "./aircraft";
 
 export interface Env {
   ASSETS: Fetcher;
