@@ -96,7 +96,7 @@ export function scope(make: (env: Env) => Provider): ExportedHandler<Env> {
     if (path === "/api/live/procs") return json(await D.procs(f("lat"), f("lon"), f("nm", 30), s("id")));
     if (path === "/api/live/ground") {
       const [body, state] = await ground(env, ctx, D, s("id"));
-      return body === null ? json({ state }) : json(body, "max-age=86400");      // the browser keeps it a day
+      return body === null ? json({ state }) : json(body, "max-age=2592000");    // the browser keeps it 30 days
     }
     if (path === "/api/live/charts") return json(await D.charts(s("id")));
     if (path === "/api/live/atis" && P.atis) return json(await P.atis(c, s("id"), kw));
