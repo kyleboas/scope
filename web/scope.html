@@ -1079,8 +1079,10 @@ function loadGround() {
   eachScope(() => { if (!L.taxi || view.half >= 4) return; const vn = viewNm() + 3;
     for (const h of [apt, home]) if (h && !ids.has(h[0]) && gc(view.lat, view.lon, h[5], h[6]) < vn) ids.set(h[0], h);
     for (const a of areaAps.values()) if ('LM'.includes(a[8]) && !ids.has(a[0]) && gc(view.lat, view.lon, a[5], a[6]) < vn) ids.set(a[0], a); });
+  const want = [...ids];
+  if (inOpen() && home && !RP && !ids.has(home[0])) want.unshift([home[0], home]);   // the board tells taxiing from parked by its aprons
   // each asked on its own: a map not kept yet can take a minute (OpenStreetMap's Overpass is often busy)
-  for (const [id, a] of [...ids].slice(0, 3)) {
+  for (const [id, a] of want.slice(0, 3)) {
     const g = ground.get(id); if (g && g !== 'pending') continue;
     if (groundAsking.has(id) || Date.now() - (groundAsked.get(id) || 0) < 6000) continue;
     groundAsked.set(id, Date.now()); groundAsking.add(id);
@@ -1226,6 +1228,12 @@ function inPoly(p, la, lo) {
     if ((yi > la) !== (yj > la) && lo < (xj - xi) * (la - yi) / (yj - yi) + xi) ins = !ins;
   }
   return ins;
+}
+// taxiing at home: moving, or stopped off its aprons (holding short, in the queue, waiting for a gate) once its ground map is in;
+// without one, only moving
+function taxiing(a) {
+  if (a.gs > 4) return true;
+  return typeof ground.get(home[0]) === 'object' && !onApron(a.lat, a.lon);
 }
 function onApron(la, lo) {
   for (const g of ground.values()) {
@@ -3166,7 +3174,7 @@ const IN_DEP_NM = 250;
 // and on sites with a board (livescope), the ones still to go: the board's departures (filed with the FAA, else seen leaving on
 // other days) from 10 min ago to 3 h ahead, less those already in the air above; null on sites without one
 let inBdT = 0;
-// taxiing: moving on the ground within 4 nm of it. In when its route ends here or it was last seen here as an arrival in the air
+// taxiing (taxiing(): moving, or stopped off an apron) on the ground within 4 nm of it. In when its route ends here or it was last seen here as an arrival in the air
 // (inLanded); out when its route starts here; else not listed
 const inLanded = new Map();                          // id -> when last seen airborne arriving here
 function inTaxi(dep) {
@@ -3175,7 +3183,7 @@ function inTaxi(dep) {
   for (const a of S.aircraft) {
     const rt = routeOf(a), k = String(a.id);
     if (!a.ground) { if (flowOf(a) === 'arr' || (rt && String(rt[3]).toUpperCase() === id)) inLanded.set(k, now); continue; }
-    if (a.gs <= 4 || gc(a.lat, a.lon, home[5], home[6]) > 4) continue;
+    if (gc(a.lat, a.lon, home[5], home[6]) > 4 || !taxiing(a)) continue;
     const toHere = rt && String(rt[3]).toUpperCase() === id, fromHere = rt && String(rt[0]).toUpperCase() === id;
     const isIn = (now - (inLanded.get(k) || 0) < 30 * 60000) || (toHere && !fromHere), isOut = !isIn && fromHere && !toHere;
     if (dep ? !isOut : !isIn) continue;   // neither known (no route, a vehicle): left out
@@ -3921,7 +3929,7 @@ function bdRows(k) {                     // the server's rows for one side, with
       if (r) { if (r.st !== 'landed') { r.t = eta; r.st = st; r.live = a.id; } }
       else rows.push({ cs: a.cs.trim(), apt: rt && rt[3] === home[0] ? rt[0] : '', t: eta, st, src:'live', live: a.id });
     } else if (a.ground && d < 4) {
-      const moving = a.gs > 4;
+      const moving = taxiing(a);
       if (k === 'arr' && r && (r.st === 'en route' || r.st === 'approach' || r.st === 'inbound' || r.st === 'landed')) { r.st = moving ? 'taxiing in' : 'landed'; r.live = a.id; if (r.t > now) r.t = now; }
       else if (k === 'dep' && r && r.st === 'scheduled') { r.st = moving ? 'taxiing' : 'at the gate'; r.live = a.id; }
       else if (k === 'dep' && !r && moving && rt && rt[0] === home[0] && !by.has(cs) && !(BD.arr || []).some(x => x.cs.trim().toUpperCase() === cs))
