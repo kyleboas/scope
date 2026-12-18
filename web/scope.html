@@ -3101,7 +3101,7 @@ function inRender() {
   const dep = inSet.tab === 'dep';
   if (inBuilt !== home[0] + inSet.tab) {             // the header and controls, built once per airport and tab so the boxes keep focus
     inBuilt = home[0] + inSet.tab;
-    p.innerHTML = `<div class="bh"><button class="x" id="inX" aria-label="Close">✕</button><b>${esc(home[0])} ${dep ? 'departures' : 'inbounds'}</b> <span class="dim" id="inN"></span><br><span class="dim">${esc(home[2])}</span></div>` +
+    p.innerHTML = `<div class="bh"><button class="x" id="inX" aria-label="Close">✕</button><b>${esc(home[0])}</b> <span class="dim" id="inN"></span><br><span class="dim">${esc(home[2])}</span></div>` +
       `<div class="tb"><button data-itab="arr" class="${dep ? '' : 'on'}">ARRIVALS</button><button data-itab="dep" class="${dep ? 'on' : ''}">DEPARTURES</button></div>` +
       `<div class="ctl" title="${dep ? 'TO' : 'FROM'}: a range of bearings from the airport (e.g. 090 to 270), its ${dep ? 'departures' : 'arrivals'} in bold. SPLIT: sequence them apart from the rest (one runway each). WITHIN: leave out those farther than this${dep ? ` (${IN_DEP_NM} nm when empty)` : ''}">` +
       `${dep ? 'TO' : 'FROM'} <input data-in="lo" inputmode="numeric" placeholder="min" value="${esc(inSet.lo)}">–<input data-in="hi" inputmode="numeric" placeholder="max" value="${esc(inSet.hi)}">°` +
