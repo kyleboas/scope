@@ -3040,7 +3040,7 @@ const IN_DEP_NM = 250;
 // other days) from 10 min ago to 3 h ahead, less those already in the air above; null on sites without one
 let inBdT = 0;
 // taxiing: moving on the ground within 4 nm of it. In when its route ends here or it was last seen here as an arrival in the air
-// (inLanded), else out
+// (inLanded); out when its route starts here; else not listed
 const inLanded = new Map();                          // id -> when last seen airborne arriving here
 function inTaxi(dep) {
   if (!S || RP) return [];
@@ -3050,8 +3050,8 @@ function inTaxi(dep) {
     if (!a.ground) { if (flowOf(a) === 'arr' || (rt && String(rt[3]).toUpperCase() === id)) inLanded.set(k, now); continue; }
     if (a.gs <= 4 || gc(a.lat, a.lon, home[5], home[6]) > 4) continue;
     const toHere = rt && String(rt[3]).toUpperCase() === id, fromHere = rt && String(rt[0]).toUpperCase() === id;
-    const isIn = (now - (inLanded.get(k) || 0) < 30 * 60000) || (toHere && !fromHere);
-    if (isIn === dep) continue;
+    const isIn = (now - (inLanded.get(k) || 0) < 30 * 60000) || (toHere && !fromHere), isOut = !isIn && fromHere && !toHere;
+    if (dep ? !isOut : !isIn) continue;   // neither known (no route, a vehicle): left out
     out.push({ id: k, cs: a.cs, type: a.type, gs: a.gs, apt: dep ? (fromHere ? rt[3] : '') : (toHere ? rt[0] : '') });
   }
   for (const [k, t] of inLanded) if (now - t > 30 * 60000) inLanded.delete(k);
@@ -3065,18 +3065,30 @@ function inSched(air, dep) {
   return bdRows(dep ? 'dep' : 'arr').filter(r => r.t >= now - 600 && r.t <= now + 3 * 3600 && !gone.includes(r.st) &&
     !up.has(String(r.cs).trim().toUpperCase())).slice(0, 60);
 }
+// past IN_HEAD_NM, an arrival has to be heading for the airport and a departure away from it (within 90°): a route looked up by
+// callsign (adsbdb, crowd-sourced; the worldwide feed's) can be another leg's, and this leaves out those flying some other way
+const IN_HEAD_NM = 40;
+function inHeads(dep, la, lo, trk) {
+  if (trk == null || gc(home[5], home[6], la, lo) < IN_HEAD_NM) return true;
+  const b = dep ? brg(home[5], home[6], la, lo) : brg(la, lo, home[5], home[6]), d = Math.abs(((trk - b) % 360 + 540) % 360 - 180);
+  return d < 90;
+}
 function inRows(dep = inSet.tab === 'dep') {
-  const id = home[0].toUpperCase(), want = dep ? 'dep' : 'arr', end = dep ? 0 : 3, rows = new Map(), types = new Map();
+  const id = home[0].toUpperCase(), want = dep ? 'dep' : 'arr', rows = new Map(), types = new Map();
   for (const o of ATC_APS || []) if (o.icao === id) for (const r of o.inbound) types.set(String(r.id), r.type);
   if (S && !RP) for (const a of S.aircraft) {
-    if (a.ground || !(flowOf(a) === want || (a.route && String(a.route[end]).toUpperCase() === id))) continue;
+    // its route as it fits now (a route that no longer fits drops it at once, not 2 min later); with none yet, as last seen
+    const f = routeOf(a) ? routeFlow(a) : flowOf(a);
+    if (a.ground || f !== want) continue;
     const [la, lo] = pos(a), rt = routeOf(a);
+    if (!inHeads(dep, la, lo, a.hdg)) continue;
     rows.set(String(a.id), { id: String(a.id), cs: a.cs, type: a.type, lat: la, lon: lo, gs: a.gs, alt: a.alt, to: rt && String(rt[0]).toUpperCase() === id ? rt[3] : '' });
   }
   const live = new Set(S && !RP ? S.aircraft.map(a => String(a.id)) : []);   // the live feed's own (on the ground too): not again from the worldwide one
   if (WORLD && WORLD.ac && !RP) for (const r of WORLD.ac) {
     const k = String(r[0]); if (r[8] || live.has(k) || worldFlow(r) !== want) continue;
-    const [la, lo] = inCarry(r); rows.set(k, { id: k, cs: r[7], type: types.get(k) || '', lat: la, lon: lo, gs: r[4], alt: r[5] * 100, far: true, to: r[10] || '' });
+    const [la, lo] = inCarry(r); if (!inHeads(dep, la, lo, r[3])) continue;
+    rows.set(k, { id: k, cs: r[7], type: types.get(k) || '', lat: la, lon: lo, gs: r[4], alt: r[5] * 100, far: true, to: r[10] || '' });
   }
   const max = parseFloat(inSet.max), lim = isFinite(max) && max > 0 ? max : dep ? IN_DEP_NM : Infinity, out = [];
   for (const r of rows.values()) {
