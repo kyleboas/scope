@@ -3039,11 +3039,29 @@ const IN_DEP_NM = 250;
 // and on sites with a board (livescope), the ones still to go: the board's departures (filed with the FAA, else seen leaving on
 // other days) from 10 min ago to 3 h ahead, less those already in the air above; null on sites without one
 let inBdT = 0;
+// taxiing: moving on the ground within 4 nm of it. In when its route ends here or it was last seen here as an arrival in the air
+// (inLanded), else out
+const inLanded = new Map();                          // id -> when last seen airborne arriving here
+function inTaxi(dep) {
+  if (!S || RP) return [];
+  const id = home[0].toUpperCase(), now = Date.now(), out = [];
+  for (const a of S.aircraft) {
+    const rt = routeOf(a), k = String(a.id);
+    if (!a.ground) { if (flowOf(a) === 'arr' || (rt && String(rt[3]).toUpperCase() === id)) inLanded.set(k, now); continue; }
+    if (a.gs <= 4 || gc(a.lat, a.lon, home[5], home[6]) > 4) continue;
+    const toHere = rt && String(rt[3]).toUpperCase() === id, fromHere = rt && String(rt[0]).toUpperCase() === id;
+    const isIn = (now - (inLanded.get(k) || 0) < 30 * 60000) || (toHere && !fromHere);
+    if (isIn === dep) continue;
+    out.push({ id: k, cs: a.cs, type: a.type, gs: a.gs, apt: dep ? (fromHere ? rt[3] : '') : (toHere ? rt[0] : '') });
+  }
+  for (const [k, t] of inLanded) if (now - t > 30 * 60000) inLanded.delete(k);
+  return out.sort((p, q) => String(p.cs).localeCompare(String(q.cs)));
+}
 function inSched(air) {
-  if (!has('board')) return null;
+  if (!has('board')) return null;   // air: those already in the air or taxiing, left out
   if ((!BD || BD.id !== home[0]) && Date.now() - inBdT > 15000 || Date.now() - inBdT > 60000) { inBdT = Date.now(); bdLoad(); }
   if (!BD || BD.id !== home[0] || BD.err) return [];
-  const now = Date.now() / 1000, up = new Set(air.map(r => String(r.cs).trim().toUpperCase()));
+  const now = Date.now() / 1000, up = new Set(air.flatMap(r => [String(r.cs).trim().toUpperCase(), inCs(r.cs).toUpperCase()]));
   return bdRows('dep').filter(r => r.t >= now - 600 && r.t <= now + 3 * 3600 && r.st !== 'departed' && r.st !== 'en route' && r.st !== 'landed' &&
     !up.has(String(r.cs).trim().toUpperCase())).slice(0, 60);
 }
@@ -3055,8 +3073,9 @@ function inRows() {
     const [la, lo] = pos(a), rt = routeOf(a);
     rows.set(String(a.id), { id: String(a.id), cs: a.cs, type: a.type, lat: la, lon: lo, gs: a.gs, alt: a.alt, to: rt && String(rt[0]).toUpperCase() === id ? rt[3] : '' });
   }
+  const live = new Set(S && !RP ? S.aircraft.map(a => String(a.id)) : []);   // the live feed's own (on the ground too): not again from the worldwide one
   if (WORLD && WORLD.ac && !RP) for (const r of WORLD.ac) {
-    const k = String(r[0]); if (r[8] || rows.has(k) || worldFlow(r) !== want) continue;
+    const k = String(r[0]); if (r[8] || live.has(k) || worldFlow(r) !== want) continue;
     const [la, lo] = inCarry(r); rows.set(k, { id: k, cs: r[7], type: types.get(k) || '', lat: la, lon: lo, gs: r[4], alt: r[5] * 100, far: true, to: r[10] || '' });
   }
   const max = parseFloat(inSet.max), lim = isFinite(max) && max > 0 ? max : dep ? IN_DEP_NM : Infinity, out = [];
@@ -3098,11 +3117,14 @@ function inRender() {
   const row = r => `<div class="r ${r.sep}${r.hl ? ' hl' : ''}${r.far ? ' far' : ''}${String(sel) === r.id || String(wantSel) === r.id ? ' on' : ''}" data-isel="${esc(r.id)}"` +
     ` title="${esc(r.cs)}${r.type ? ' ' + esc(r.type) : ''} · ${dep ? 'out' : 'from'} ${String(r.from).padStart(3, '0')}°${dep && r.ete != null ? ` · left ~${inEte(r.ete)} ago` : ''} · ${r.gs} kt, M${inMach(r.gs, r.alt).toFixed(2)} · ${Math.round(r.alt).toLocaleString()} ft${isFinite(r.gap) ? ` · ${Math.round(r.gap)} s from the nearest in sequence` : ''}">` +
     `<b>${esc(inCs(r.cs))}</b><span>${esc((r.type || '').slice(0, 4))}</span><span><i class="ar" style="font-style:normal;transform:rotate(${r.from}deg)">↑</i></span><span>${inAlt(r.alt)}</span><span>${r.gs}</span><span>${r.nm < 100 ? r.nm.toFixed(1) : Math.round(r.nm)}</span><span>${dep ? esc(r.to || '') : inEte(r.ete)}</span></div>`;
-  const sch = dep ? inSched(rows) : null;
-  il.innerHTML = (rows.length ? (sch ? `<div class="gh">AIRBORNE · ${rows.length}</div>` : '') + groups.map(([h, rs]) => (h ? `<div class="gh">${h} · ${rs.length}</div>` : '') + inSeq(rs).map(row).join('')).join('')
-    : `<div class="note">${S || WORLD ? `No ${dep ? 'departures from' : 'arrivals to'} ${esc(home[0])} ${dep ? 'in the air' : 'found'}.` : 'Loading…'}</div>`) +
+  const tx = inTaxi(dep), sch = dep ? inSched(rows.concat(tx)) : null, more = sch || tx.length;
+  const sRow = r => `<div class="s${r.live || r.id ? ' lv' : ''}"${r.live || r.id ? ` data-isel="${esc(r.live || r.id)}"` : ''} title="${esc(r.cs)}${r.sched && r.sched !== r.t ? ' · scheduled ' + bdZ(r.sched) : ''}">`;
+  const taxi = !tx.length ? '' : `<div class="gh">TAXIING ${dep ? 'OUT' : 'IN'} · ${tx.length}</div><div class="sh"><span>FLIGHT</span><span>TYPE</span><span>SPEED</span><span>${dep ? 'DEST' : 'FROM'}</span></div>` +
+    tx.map(r => sRow(r) + `<b>${esc(inCs(r.cs))}</b><span>${esc((r.type || '').slice(0, 4))}</span><span>${r.gs} kt</span><span>${esc(r.apt || '')}</span></div>`).join('');
+  il.innerHTML = (rows.length ? (more ? `<div class="gh">AIRBORNE · ${rows.length}</div>` : '') + groups.map(([h, rs]) => (h ? `<div class="gh">${h} · ${rs.length}</div>` : '') + inSeq(rs).map(row).join('')).join('')
+    : `<div class="note">${S || WORLD ? `No ${dep ? 'departures from' : 'arrivals to'} ${esc(home[0])} in the air.` : 'Loading…'}</div>`) + taxi +
     (sch == null ? '' : `<div class="gh">SCHEDULED${sch.length ? ' · ' + sch.length : ''}</div>` + (sch.length ? `<div class="sh"><span>FLIGHT</span><span>TIME</span><span>STATUS</span><span>DEST</span></div>` +
-      sch.map(r => `<div class="s${r.live ? ' lv' : ''}"${r.live ? ` data-isel="${esc(r.live)}"` : ''} title="${esc(r.cs)}${r.sched && r.sched !== r.t ? ' · scheduled ' + bdZ(r.sched) : ''}"><b>${esc(r.cs)}</b><span>${bdZ(r.t)}</span><span class="st-${r.st.replace(/ /g, '')}">${esc(r.st)}</span><span>${esc(r.apt || '')}</span></div>`).join('')
+      sch.map(r => sRow(r) + `<b>${esc(r.cs)}</b><span>${bdZ(r.t)}</span><span class="st-${r.st.replace(/ /g, '')}">${esc(r.st)}</span><span>${esc(r.apt || '')}</span></div>`).join('')
       : `<div class="note">${BD && BD.id === home[0] ? (BD.err ? esc(BD.err) : BD.filed ? 'None in the next 3 hours.' : 'Not known here: scheduled departures come from FAA filed flight plans.') : 'Loading…'}</div>`));
   il.scrollTop = top; $('inN').textContent = rows.length ? `· ${rows.length}` : '';
 }
