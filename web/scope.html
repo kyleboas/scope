@@ -282,7 +282,6 @@
   #inp .s.lv { cursor:pointer; } #inp .s.lv:hover { background:var(--alt); } #inp .s .st-taxiing, #inp .s .st-atthegate { color:var(--fg); } #inp .s .st-cancelled { color:var(--bad); }
   #inp .il { flex:1 1 auto; min-height:80px; overflow:auto; overscroll-behavior:contain; }
   #inp .r { cursor:pointer; } #inp .r:hover { background:var(--alt); } #inp .r b { color:var(--fg); font-weight:500; overflow:hidden; text-overflow:ellipsis; }
-  #inp .r.hl b { font-weight:700; } #inp .r.hl .ar { color:var(--fg); }
   #inp .r > :nth-child(3), #inp .rh > :nth-child(3) { text-align:center; } #inp .ar { display:inline-block; font-weight:600; line-height:1; } #inp .r.on { box-shadow:inset 0 0 0 1px var(--fg2); } #inp .r.far > :nth-child(n+2) { color:var(--dim); }
   #inp .r.s10 { background:#fffa9f26; } #inp .r.s30 { background:#80daeb21; } #inp .r.s60 { background:#daceca1a; } #inp .r.s120 { background:#8e8e9314; }
   #inp .gh { margin:6px 10px 2px; padding-top:3px; border-top:1px solid #636366; font-size:10px; letter-spacing:.06em; color:var(--dim); }
@@ -2973,12 +2972,11 @@ async function loadAtc() {
 // ------------------------------------------------------------------ the picked airport's inbounds (feature 'atc', or 'inbounds')
 // kyleboas.com's Infinite Flight inbounds tool in the side panel: the airport's arrivals (the live feed's, then the worldwide feed's
 // by filed destination, r[10]) in order of time to go at their ground speed, each coloured by how close it is to the one ahead or
-// behind (10, 30, 60, 120 s). FROM: the bearing from the airport, so a range of it (FROM ... SPLIT) can be bolded, or split off
-// into its own sequence for an airport landing on more than one runway. Positions are carried on every second.
+// behind (10, 30, 60, 120 s). FROM: an arrow pointing the way it is from the airport. Positions are carried on every second.
 function inOk() { return has('atc') || has('inbounds') || has('board'); }   // livescope: its 'board'
 function inOpen() { const p = $('inp'); return !!p && !p.hidden; }
 const IN_SEP = [[10, 's10', '#fffa9f'], [30, 's30', '#80daeb'], [60, 's60', '#daceca'], [120, 's120', '#8e8e93']];
-let inSet = (() => { try { return { lo: '', hi: '', split: false, max: '', tab: 'arr', ...JSON.parse(localStorage.getItem(KEY + '-inb')) }; } catch (e) { return { lo: '', hi: '', split: false, max: '' }; } })();
+let inSet = (() => { try { return { max: '', tab: 'arr', ...JSON.parse(localStorage.getItem(KEY + '-inb')) }; } catch (e) { return { max: '', tab: 'arr' }; } })();
 let inHeld = 0, inBuilt = '';                       // inHeld: a press on the list, so it isn't redrawn under the click
 function inLink() { return '<a href="#" id="inLink" title="Its arrivals in order, with time to go and the spacing between them">Inbounds</a>'; }
 function inPanel(on) {
@@ -2995,7 +2993,6 @@ function inInit() {
   p.addEventListener('pointerdown', e => { if (e.target.closest('.il')) inHeld = Date.now() + 600; });
   p.addEventListener('click', e => {
     if (e.target.closest('#inX')) { inPanel(false); return; }
-    if (e.target.closest('#inSp')) { inSet.split = !inSet.split; inSave(); return; }
     const tb = e.target.closest('[data-itab]'); if (tb) { inSet.tab = tb.dataset.itab; inSave(); return; }
     const r = e.target.closest('[data-isel]'); if (!r) return;
     const id = r.dataset.isel, live = S && S.aircraft.find(a => String(a.id) === id);
@@ -3031,8 +3028,6 @@ function inCs(cs) {
   return c ? c + m[2].toUpperCase() : cs;
 }
 const inMach = (gs, alt) => gs / (661.47 * Math.sqrt(Math.max(216.65, 288.15 - 0.0019812 * alt) / 288.15));   // ground speed as Mach (no wind)
-const inInRange = b => { const lo = parseInt(inSet.lo, 10), hi = parseInt(inSet.hi, 10);
-  if (!isFinite(lo) || !isFinite(hi)) return null; return lo <= hi ? b >= lo && b <= hi : b >= lo || b <= hi; };
 // departures (the DEPARTURES tab): airborne ones leaving it, out to IN_DEP_NM, nearest (newest) first; their time is how long
 // since they left at their ground speed, so the same colours say how close behind each other they went
 const IN_DEP_NM = 250;
@@ -3081,7 +3076,7 @@ function inRows() {
   const max = parseFloat(inSet.max), lim = isFinite(max) && max > 0 ? max : dep ? IN_DEP_NM : Infinity, out = [];
   for (const r of rows.values()) {
     r.nm = gc(home[5], home[6], r.lat, r.lon); if (r.nm > lim) continue;
-    r.from = Math.round(brg(home[5], home[6], r.lat, r.lon)) % 360; r.hl = inInRange(r.from);
+    r.from = Math.round(brg(home[5], home[6], r.lat, r.lon)) % 360;
     r.ete = r.gs > 30 ? r.nm / r.gs * 3600 : null; out.push(r);
   }
   return out.sort((p, q) => (p.ete ?? 1e9) - (q.ete ?? 1e9) || p.nm - q.nm);
@@ -3103,25 +3098,20 @@ function inRender() {
     inBuilt = home[0] + inSet.tab;
     p.innerHTML = `<div class="bh"><button class="x" id="inX" aria-label="Close">✕</button><b>${esc(home[0])}</b><br><span class="dim">${esc(home[2])}</span></div>` +
       `<div class="tb"><button data-itab="arr" class="${dep ? '' : 'on'}">ARRIVALS</button><button data-itab="dep" class="${dep ? 'on' : ''}">DEPARTURES</button></div>` +
-      `<div class="ctl" title="${dep ? 'TO' : 'FROM'}: a range of bearings from the airport (e.g. 090 to 270), its ${dep ? 'departures' : 'arrivals'} in bold. SPLIT: sequence them apart from the rest (one runway each). WITHIN: leave out those farther than this${dep ? ` (${IN_DEP_NM} nm when empty)` : ''}">` +
-      `${dep ? 'TO' : 'FROM'} <input data-in="lo" inputmode="numeric" placeholder="min" value="${esc(inSet.lo)}">–<input data-in="hi" inputmode="numeric" placeholder="max" value="${esc(inSet.hi)}">°` +
-      `<button id="inSp" class="${inSet.split ? 'on' : ''}">SPLIT</button><span style="flex:1"></span>WITHIN <input data-in="max" inputmode="numeric" placeholder="any" value="${esc(inSet.max)}"> nm</div>` +
+      `<div class="ctl" title="WITHIN: leave out those farther than this${dep ? ` (${IN_DEP_NM} nm when empty)` : ''}"><span style="flex:1"></span>WITHIN <input data-in="max" inputmode="numeric" placeholder="any" value="${esc(inSet.max)}"> nm</div>` +
       `<div class="rh"><span>FLIGHT</span><span>TYPE</span><span>${dep ? 'TO' : 'FROM'}</span><span>ALT</span><span>GS</span><span>NM</span><span>${dep ? 'DEST' : 'ETE'}</span></div><div class="il"></div>` +
       `<div class="lg">${IN_SEP.map(([s, , c]) => `<span><i style="background:${c}8c"></i>${s} s</span>`).join('')}<span>apart</span></div>` +
       `<div class="note">${dep ? 'Time since it left, at its ground speed' : 'Time to go at its ground speed, straight in'}. Dimmed numbers: past the live feed, from its filed ${dep ? 'origin' : 'destination'}.</div>`;
   }
-  $('inSp').classList.toggle('on', !!inSet.split);
   const il = p.querySelector('.il'), top = il.scrollTop, rows = inRows();
-  const hasRange = inInRange(0) != null;
-  const groups = inSet.split && hasRange ? [[`${dep ? 'TO' : 'FROM'} ${String(inSet.lo).padStart(3, '0')}–${String(inSet.hi).padStart(3, '0')}°`, rows.filter(r => r.hl)], ['THE REST', rows.filter(r => !r.hl)]] : [['', rows]];
-  const row = r => `<div class="r ${r.sep}${r.hl ? ' hl' : ''}${r.far ? ' far' : ''}${String(sel) === r.id || String(wantSel) === r.id ? ' on' : ''}" data-isel="${esc(r.id)}"` +
+  const row = r => `<div class="r ${r.sep}${r.far ? ' far' : ''}${String(sel) === r.id || String(wantSel) === r.id ? ' on' : ''}" data-isel="${esc(r.id)}"` +
     ` title="${esc(r.cs)}${r.type ? ' ' + esc(r.type) : ''} · ${dep ? 'out' : 'from'} ${String(r.from).padStart(3, '0')}°${dep && r.ete != null ? ` · left ~${inEte(r.ete)} ago` : ''} · ${r.gs} kt, M${inMach(r.gs, r.alt).toFixed(2)} · ${Math.round(r.alt).toLocaleString()} ft${isFinite(r.gap) ? ` · ${Math.round(r.gap)} s from the nearest in sequence` : ''}">` +
     `<b>${esc(inCs(r.cs))}</b><span>${esc((r.type || '').slice(0, 4))}</span><span><i class="ar" style="font-style:normal;transform:rotate(${r.from}deg)">↑</i></span><span>${inAlt(r.alt)}</span><span>${r.gs}</span><span>${r.nm < 100 ? r.nm.toFixed(1) : Math.round(r.nm)}</span><span>${dep ? esc(r.to || '') : inEte(r.ete)}</span></div>`;
   const tx = inTaxi(dep), sch = dep ? inSched(rows.concat(tx)) : null, more = sch || tx.length;
   const sRow = r => `<div class="s${r.live || r.id ? ' lv' : ''}"${r.live || r.id ? ` data-isel="${esc(r.live || r.id)}"` : ''} title="${esc(r.cs)}${r.sched && r.sched !== r.t ? ' · scheduled ' + bdZ(r.sched) : ''}">`;
   const taxi = !tx.length ? '' : `<div class="gh">TAXIING ${dep ? 'OUT' : 'IN'} · ${tx.length}</div><div class="sh"><span>FLIGHT</span><span>TYPE</span><span>SPEED</span><span>${dep ? 'DEST' : 'FROM'}</span></div>` +
     tx.map(r => sRow(r) + `<b>${esc(inCs(r.cs))}</b><span>${esc((r.type || '').slice(0, 4))}</span><span>${r.gs} kt</span><span>${esc(r.apt || '')}</span></div>`).join('');
-  il.innerHTML = (rows.length ? (more ? `<div class="gh">AIRBORNE · ${rows.length}</div>` : '') + groups.map(([h, rs]) => (h ? `<div class="gh">${h} · ${rs.length}</div>` : '') + inSeq(rs).map(row).join('')).join('')
+  il.innerHTML = (rows.length ? (more ? `<div class="gh">AIRBORNE · ${rows.length}</div>` : '') + inSeq(rows).map(row).join('')
     : `<div class="note">${S || WORLD ? `No ${dep ? 'departures from' : 'arrivals to'} ${esc(home[0])} in the air.` : 'Loading…'}</div>`) + taxi +
     (sch == null ? '' : `<div class="gh">SCHEDULED${sch.length ? ' · ' + sch.length : ''}</div>` + (sch.length ? `<div class="sh"><span>FLIGHT</span><span>TIME</span><span>STATUS</span><span>DEST</span></div>` +
       sch.map(r => sRow(r) + `<b>${esc(r.cs)}</b><span>${bdZ(r.t)}</span><span class="st-${r.st.replace(/ /g, '')}">${esc(r.st)}</span><span>${esc(r.apt || '')}</span></div>`).join('')
