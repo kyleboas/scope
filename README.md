@@ -99,8 +99,9 @@ directory on `sys.path`, so `site.py` can `import` the site's other modules and 
     aircraft from an `aircraft` endpoint: `?hex=` returns `{ok, hex, t, src, ac: the feed's readsb record, db:{desc, ownOp,
     year}, country:[name, ISO], typeinfo:{desc, engines, kind, wake}, photo:{src, link, by}}`; `scope.aircraft.Lookup` gives
     the country and type), `servers` (a server picker; then `traffic`, `world` and
-    `atis` get a `server=` keyword, from the page's `srv`), `atc` (also the airport card's Inbounds panel: the picked airport's arrivals in order of time to go, coloured by
-    the spacing between them, from the live feed and the `world` feed's filed destinations; `inbounds` turns on that panel alone), `flight` and `timelapse` (a header
+    `atis` get a `server=` keyword, from the page's `srv`), `atc` (also the BOARD panel, from the bottom bar or the airport card: the picked airport's arrivals and departures in the air in
+    order of time to go (or since leaving), coloured by the spacing between them, from the live feed and the `world` feed's filed
+    origins and destinations, and those taxiing; `inbounds` turns on that panel alone), `flight` and `timelapse` (a header
     button listing a site's recordings and a playback bar for them, served by a `timelapse` endpoint (atc-at-home's sim
     replays): `?a=list` returns `{recs, note}`, `?a=frames&id=&from=&every=` their snapshots; a recording may carry
     `clock: "elapsed"` with `zero` (the bar counts from it instead of showing the time of day), `speeds`, `speed`,
@@ -121,7 +122,7 @@ directory on `sys.path`, so `site.py` can `import` the site's other modules and 
     TRAFFIC; the replay also charts altitude and ground speed (PROFILE); see livescope's `history.py`),
     `board` (a BOARD header button: the busiest airports over the next 12 h (`?a=top`) and the picked one (`?a=list&ids=`),
     each in short, as a leaderboard sortable by any number, in the side panel in the airport card's place; one opens
-    its board, as does the airport card's link: the airport's departures and arrivals, and a
+    its BOARD panel (above), which then also shows its flights scheduled in the next 3 h and a
     chart of its movements hour by hour for the next 12 h (filed, else the usual) and the busiest hour ahead,
     from a `board` endpoint: `?id=` returns `{ok, id, now_h, hours:[{h, dep, arr, src seen / filed / none}],
     typical:[{h, dep, arr}], dep:[{cs, apt, t, st, src, sched}], arr:[...], filed, seen_h}`; the aircraft on the scope add
