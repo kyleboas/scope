@@ -1,7 +1,9 @@
 // scope/core.py's Ground: an airport's ground map from OpenStreetMap through the Overpass API (ODbL), fetched the first
 // time someone looks at the airport and kept: in R2 when the worker has a GROUND bucket (for good, everywhere), else
 // in this Cloudflare location's cache (30 days, or until it's let go). A copy older than 30 days is still served
-// while a fresh one is fetched behind it. One Overpass query at a time per isolate; the page asks again while pending.
+// while a fresh one is fetched behind it. A map we don't have is fetched while the page's request waits for it:
+// Overpass often takes 30-60 s when it's busy, and a Worker's background work (waitUntil) is cut off 30 s after the
+// response, so a map fetched in the background never arrived. Requests for the same airport share one fetch.
 import type { Data } from "./data";
 
 const URL_ = "https://overpass-api.de/api/interpreter";
@@ -11,7 +13,7 @@ const UA = { "User-Agent": "scope/1 (+https://github.com/kyleboas/scope)" };
 
 type Store = { get(id: string): Promise<{ body: string; t: number } | null>; put(id: string, body: string): Promise<void> };
 
-const busy = new Set<string>(), failed = new Map<string, number>();
+const busy = new Map<string, Promise<string>>(), failed = new Map<string, number>();
 
 function store(env: { GROUND?: R2Bucket }): Store {
   const r2 = env.GROUND;
@@ -38,30 +40,49 @@ function store(env: { GROUND?: R2Bucket }): Store {
   };
 }
 
-/** [json body, null] when it's here, else [null, state]: pending (asked for), failed, busy or unknown */
+/** [json body, null] when it's here (waiting for Overpass if need be), else [null, state]: failed, pending (too many
+ * fetches already going; the page asks again) or unknown */
 export async function ground(env: { GROUND?: R2Bucket }, ctx: ExecutionContext, data: Data, ident: string): Promise<[string | null, string | null]> {
   const id = ident.trim().toUpperCase(), ap = (await data.index()).byId.get(id);
   if (!ap) return [null, "unknown"];
   const s = store(env), have = await s.get(id);
   if (have && Date.now() / 1000 - have.t < TTL) return [have.body, null];
-  const state = ask(id, () => build(id, ap[5], ap[6]).then(g => s.put(id, JSON.stringify(g))), ctx);
-  return have ? [have.body, null] : [null, state];
-}
-
-function ask(id: string, job: () => Promise<void>, ctx: ExecutionContext): string {
-  if (Date.now() / 1000 - (failed.get(id) || 0) < 600) return "failed";
-  if (!busy.has(id)) {
-    if (busy.size >= 4) return "busy";
-    busy.add(id);
-    ctx.waitUntil(job().catch(() => { failed.set(id, Date.now() / 1000); }).finally(() => busy.delete(id)));
+  const job = fetchOnce(id, async () => {
+    const body = JSON.stringify(await build(id, ap[5], ap[6]));
+    await s.put(id, body);
+    return body;
+  });
+  if (have) {                                 // old: refresh it behind the copy we have
+    if (typeof job !== "string") ctx.waitUntil(job.catch(() => {}));
+    return [have.body, null];
   }
-  return "pending";
+  if (typeof job === "string") return [null, job];
+  ctx.waitUntil(job.catch(() => {}));         // so a page closed mid-fetch still keeps what comes back (if within 30 s)
+  try { return [await job, null]; } catch { return [null, "failed"]; }
 }
 
+function fetchOnce(id: string, make: () => Promise<string>): Promise<string> | string {
+  if (Date.now() / 1000 - (failed.get(id) || 0) < 600) return "failed";
+  let p = busy.get(id);
+  if (!p) {
+    if (busy.size >= 4) return "pending";
+    p = make();
+    busy.set(id, p);
+    p.catch(() => { failed.set(id, Date.now() / 1000); }).finally(() => busy.delete(id));
+  }
+  return p;
+}
+
+/** Overpass, tried again while it says it's at capacity (502/503/504/429 come back at once then), for up to 100 s */
 async function overpass(q: string): Promise<any[]> {
-  const r = await fetch(URL_, { method: "POST", body: new URLSearchParams({ data: q }), headers: UA });
-  if (!r.ok) throw new Error("overpass " + r.status);
-  return ((await r.json()) as any).elements || [];
+  const until = Date.now() + 100_000;
+  for (let wait = 2000; ; wait *= 2) {
+    const r = await fetch(URL_, { method: "POST", body: new URLSearchParams({ data: q }), headers: UA,
+      signal: AbortSignal.timeout(Math.max(5000, until - Date.now())) });
+    if (r.ok) return ((await r.json()) as any).elements || [];
+    if (![429, 502, 503, 504].includes(r.status) || Date.now() + wait > until) throw new Error("overpass " + r.status);
+    await new Promise(ok => setTimeout(ok, wait));
+  }
 }
 
 const query = (sel: string, area: string) =>
