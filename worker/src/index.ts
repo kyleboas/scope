@@ -6,7 +6,6 @@
 //     import { scope } from "../scope/worker/src";
 //     export default scope(env => ({ maxNm: 400, traffic: ..., world: ..., ... }));
 import { Data } from "./data";
-import { ground } from "./ground";
 
 export { Data, Index, type Ap, type ApFull } from "./data";
 export * from "./geo";
@@ -16,7 +15,6 @@ export { Lookup, type TypeInfo } from "./aircraft";
 
 export interface Env {
   ASSETS: Fetcher;
-  GROUND?: R2Bucket;          // optional: ground maps kept for good (else this location's cache)
   [k: string]: unknown;       // the site's own bindings and secrets
 }
 
@@ -94,10 +92,8 @@ export function scope(make: (env: Env) => Provider): ExportedHandler<Env> {
     if (path === "/api/live/airport") return json(await D.one(s("id")));
     if (path === "/api/live/search") return json(await D.search(s("q", 40)));
     if (path === "/api/live/procs") return json(await D.procs(f("lat"), f("lon"), f("nm", 30), s("id")));
-    if (path === "/api/live/ground") {
-      const [body, state] = await ground(env, ctx, D, s("id"));
-      return body === null ? json({ state }) : json(body, "max-age=2592000");    // the browser keeps it 30 days
-    }
+    // Overpass doesn't answer Cloudflare (521/522), so the page asks it itself and keeps the map (see web/scope.html)
+    if (path === "/api/live/ground") return json({ state: "browser" });
     if (path === "/api/live/charts") return json(await D.charts(s("id")));
     if (path === "/api/live/atis" && P.atis) return json(await P.atis(c, s("id"), kw));
     if (path === "/api/live/world" && P.world) {
