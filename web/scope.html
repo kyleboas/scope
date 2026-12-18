@@ -278,6 +278,7 @@
   #inp .lg { display:flex; flex-wrap:wrap; gap:2px 10px; padding:5px 10px 0; border-top:1px solid var(--line); font-size:11px; color:var(--dim); } #inp .lg span { display:inline-flex; align-items:center; gap:4px; }
   #inp .clg { display:flex; gap:2px 12px; padding:2px 10px 6px; font-size:11px; color:var(--dim); } #inp .clg span { display:inline-flex; align-items:center; gap:5px; }
   #inp .clg i { display:inline-block; width:10px; height:10px; border-radius:2px; } #inp .clg i.ty { height:0; width:14px; border-top:2px dashed #c7c7cc; border-radius:0; }
+  #inp #inCh { cursor:pointer; user-select:none; } #inp #inCh:hover { color:var(--fg); } #inp #inCh .cv { font-style:normal; display:inline-block; width:1em; color:var(--dim); }
   #inp #inAll { padding:2px 6px; margin:0 0 4px -6px; color:var(--fg2); font-size:12px; }
   #inp .lg i { display:inline-block; width:10px; height:10px; border-radius:2px; } #inp .note { padding:6px 10px 0; font-size:11px; color:var(--dim); white-space:normal; }
   /* ATC (header button): the airports with ATC open and their inbound flights */
@@ -2985,6 +2986,7 @@ function inInit() {
   p.addEventListener('pointerdown', e => { if (e.target.closest('.il')) inHeld = Date.now() + 600; });
   p.addEventListener('click', e => {
     if (e.target.closest('#inX')) { inPanel(false); return; }
+    if (e.target.closest('#inCh')) { inSet.chart = !inSet.chart; inSave(); return; }
     if (e.target.closest('#inAll')) { bdPanel(true); bdList(); return; }
     const tb = e.target.closest('[data-itab]'); if (tb) { inSet.tab = tb.dataset.itab; inSave(); return; }
     const r = e.target.closest('[data-isel]'); if (!r) return;
@@ -3092,9 +3094,9 @@ function inBoard(p) {
     inBdShown = b; bx.dataset.k = inBuilt;
     if (!b || b.err || !b.hours) bx.innerHTML = b && b.err ? '' : '<div class="pk dim">Loading…</div>';
     else { const pk = bdForecast().peak;
-      bx.innerHTML = `<div class="pk">${pk ? `Busiest: <b>${bdZ(pk.h).slice(0, 2)}–${bdZ(pk.h + 3600).slice(0, 2)}Z</b> <span class="dim">· ~${Math.round(pk.v)} flights</span>` : '<span class="dim">Not enough data yet to say when it’s busiest.</span>'}</div>` +
-        `<div class="bc"><canvas aria-label="Departures and arrivals each hour, the next 12 hours"></canvas><div class="tip" hidden></div></div>` +
-        `<div class="clg"><span><i style="background:${BD_ARR}"></i>Arrivals</span><span><i style="background:${BD_DEP}"></i>Departures</span>${b.filed ? '' : '<span><i class="ty"></i>Usual</span>'}</div>`; }
+      bx.innerHTML = `<div class="pk" id="inCh" title="${inSet.chart ? 'Hide' : 'Show'} the next 12 hours, hour by hour"><i class="cv">${inSet.chart ? '▾' : '▸'}</i> ${pk ? `Busiest: <b>${bdZ(pk.h).slice(0, 2)}–${bdZ(pk.h + 3600).slice(0, 2)}Z</b> <span class="dim">· ~${Math.round(pk.v)} flights</span>` : '<span class="dim">Not enough data yet to say when it’s busiest.</span>'}</div>` +
+        (inSet.chart ? '' : '<!--') + `<div class="bc"><canvas aria-label="Departures and arrivals each hour, the next 12 hours"></canvas><div class="tip" hidden></div></div>` +
+        `<div class="clg"><span><i style="background:${BD_ARR}"></i>Arrivals</span><span><i style="background:${BD_DEP}"></i>Departures</span>${b.filed ? '' : '<span><i class="ty"></i>Usual</span>'}</div>` + (inSet.chart ? '' : '-->'); }
   }
   bdChart();
 }
