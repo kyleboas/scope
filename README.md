@@ -101,7 +101,7 @@ directory on `sys.path`, so `site.py` can `import` the site's other modules and 
     the country and type), `servers` (a server picker; then `traffic`, `world` and
     `atis` get a `server=` keyword, from the page's `srv`), `atc` (also the BOARD panel, from the bottom bar or the airport card: the picked airport's arrivals and departures in the air in
     order of time to go (or since leaving), coloured by the spacing between them, from the live feed and the `world` feed's filed
-    origins and destinations, and those taxiing; `inbounds` turns on that panel alone, and sites with `aircraft` (livescope) get it too), `flight` and `timelapse` (a header
+    origins and destinations, and those taxiing; `inbounds` turns on that panel alone, and sites with `aircraft` (livescope) get it too; without a `board`, its chart is drawn from the aircraft on the map: 15-minute bars from an hour ago to two hours ahead), `flight` and `timelapse` (a header
     button listing a site's recordings and a playback bar for them, served by a `timelapse` endpoint (atc-at-home's sim
     replays): `?a=list` returns `{recs, note}`, `?a=frames&id=&from=&every=` their snapshots; a recording may carry
     `clock: "elapsed"` with `zero` (the bar counts from it instead of showing the time of day), `speeds`, `speed`,
