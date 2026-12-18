@@ -1560,9 +1560,10 @@ async function loadWorld() {
   const age = WORLD && WORLD.ok && WORLD.every ? Date.now() / 1000 - WORLD.t : -1;
   if (age >= 0 && age < WORLD.every) return;
   worldFetchT = Date.now();
-  try { const j = await (await fetch(`/api/live/world?${srvQ()}`)).json(); WORLD_ERR = j.err || '';
+  try { const j = await fetchJson(`/api/live/world?${srvQ()}`, 20000); WORLD_ERR = j.err || '';
     if (j.ok && WORLD && WORLD.ok && j.t === WORLD.t && j.every === WORLD.every && j.src === WORLD.src) return;   // the same snapshot: nothing to redo
-    if (j.ok) { WORLD = j; worldGen++; mapKey = ''; if (String(atcOpenAp).startsWith('ctr:')) atcPanel(); } else worldFetchT = Date.now() - 25000; } catch (e) { worldFetchT = Date.now() - 25000; }
+    if (j.ok) { WORLD = j; worldGen++; mapKey = ''; if (String(atcOpenAp).startsWith('ctr:')) atcPanel(); } else worldFetchT = Date.now() - 25000; }
+  catch (e) { if (worldFetchT) worldFetchT = Date.now() - 25000; }   // (resume() dropped it: asked again with the next poll)
 }
 let worldHover = null;                 // the worldwide dot under the mouse: {r: record, p: [lat, lon]}
 function drawWorld() {
@@ -2014,6 +2015,7 @@ function drawFlight() {
 
 // ------------------------------------------------------------------ frame
 function frame() {
+  const fnow = Date.now(); if (lastFrame && fnow - lastFrame > 5000) resume(); lastFrame = fnow;   // no frames for a while: hidden, or asleep
   if (RP) tlStep();
   followStep();
   if (mapKey === '') { for (const s of scopes) s.key = ''; mapKey = 'ok'; }
@@ -2704,10 +2706,25 @@ async function loadProcs(lat, lon, nm, want) {
 }
 function schedule(ms) { clearTimeout(pollT); pollT = setTimeout(poll, ms); }
 // a JSON GET that gives up after ms: poll() waits for its traffic and airports, so one that never answers mustn't stop the polling
+const inflight = new Set();            // their AbortControllers, so resume() can drop the ones left hanging
 async function fetchJson(url, ms = 10000) {
-  const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms);
-  try { return await (await fetch(url, { signal: ac.signal })).json(); } finally { clearTimeout(to); }
+  const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms); inflight.add(ac);
+  try { return await (await fetch(url, { signal: ac.signal })).json(); } finally { clearTimeout(to); inflight.delete(ac); }
 }
+// back to the page (its tab shown again, the computer woken, the network back): the traffic it has is minutes old and the
+// aircraft were drifting on along their last tracks, so it's asked for again now. A request sent before it went away
+// (a background tab's timers are slowed or frozen, and one sent just before sleep may never answer) is dropped, not
+// waited out, and the worldwide snapshot isn't held to its 30 s between asks
+let lastFrame = 0;
+function resume() {
+  if (RP) return;
+  for (const ac of inflight) ac.abort('resume');
+  worldFetchT = 0;
+  if (polling) pollAgain = true; else schedule(0);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); });
+window.addEventListener('pageshow', e => { if (e.persisted) resume(); });
+window.addEventListener('online', resume);
 // the traffic area asked for, on a fixed grid (the same as livescope's area cache), so everyone looking at about the same place
 // asks the same URL and Cloudflare answers most of them from its cache. The radius covers the moved centre, so the asked
 // area still holds the whole one wanted.
