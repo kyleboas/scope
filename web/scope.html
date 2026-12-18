@@ -3055,8 +3055,8 @@ function inSched(air, dep) {
   return bdRows(dep ? 'dep' : 'arr').filter(r => r.t >= now - 600 && r.t <= now + 3 * 3600 && !gone.includes(r.st) &&
     !up.has(String(r.cs).trim().toUpperCase())).slice(0, 60);
 }
-function inRows() {
-  const id = home[0].toUpperCase(), dep = inSet.tab === 'dep', want = dep ? 'dep' : 'arr', end = dep ? 0 : 3, rows = new Map(), types = new Map();
+function inRows(dep = inSet.tab === 'dep') {
+  const id = home[0].toUpperCase(), want = dep ? 'dep' : 'arr', end = dep ? 0 : 3, rows = new Map(), types = new Map();
   for (const o of ATC_APS || []) if (o.icao === id) for (const r of o.inbound) types.set(String(r.id), r.type);
   if (S && !RP) for (const a of S.aircraft) {
     if (a.ground || !(flowOf(a) === want || (a.route && String(a.route[end]).toUpperCase() === id))) continue;
@@ -3094,12 +3094,65 @@ function inBoard(p) {
     inBdShown = b; bx.dataset.k = inBuilt;
     if (!b || b.err || !b.hours) bx.innerHTML = b && b.err ? '' : '<div class="pk dim">Loading…</div>';
     else { const pk = bdForecast().peak;
-      bx.innerHTML = `<div class="pk"><span>${pk ? `Busiest: <b>${bdZ(pk.h).slice(0, 2)}–${bdZ(pk.h + 3600).slice(0, 2)}Z</b> <span class="dim">· ~${Math.round(pk.v)} flights</span>` : '<span class="dim">Not enough data yet to say when it’s busiest.</span>'}</span><button id="inCh" class="${inSet.chart ? 'on' : ''}" aria-label="Chart" title="${inSet.chart ? 'Hide' : 'Show'} the next 12 hours, hour by hour"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></g></svg></button></div>` +
+      bx.innerHTML = `<div class="pk"><span>${pk ? `Busiest: <b>${bdZ(pk.h).slice(0, 2)}–${bdZ(pk.h + 3600).slice(0, 2)}Z</b> <span class="dim">· ~${Math.round(pk.v)} flights</span>` : '<span class="dim">Not enough data yet to say when it’s busiest.</span>'}</span>${inChBtn('the next 12 hours, hour by hour')}</div>` +
         (inSet.chart ? '' : '<!--') + `<div class="bc"><canvas aria-label="Departures and arrivals each hour, the next 12 hours"></canvas><div class="tip" hidden></div></div>` +
         `<div class="clg"><span><i style="background:${BD_ARR}"></i>Arrivals</span><span><i style="background:${BD_DEP}"></i>Departures</span>${b.filed ? '' : '<span><i class="ty"></i>Usual</span>'}</div>` + (inSet.chart ? '' : '-->'); }
   }
   bdChart();
 }
+const inChBtn = what => `<button id="inCh" class="${inSet.chart ? 'on' : ''}" aria-label="Chart" title="${inSet.chart ? 'Hide' : 'Show'} ${what}"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></g></svg></button>`;
+// on sites without a board (livescope, infinitescope): a chart from the aircraft on the map, in 15-minute bars from an hour ago to
+// two hours ahead: arrivals when they'll land (time to go at their ground speed), departures when they left, those taxiing now
+const IN_BIN = 900, IN_BACK = 4, IN_BINS = 12;
+let inLiveBins = null;
+function inLive(p) {
+  const bx = p.querySelector('.bx'), now = Date.now() / 1000, t0 = (Math.floor(now / IN_BIN) - IN_BACK) * IN_BIN;
+  const bins = Array.from({ length: IN_BINS }, (_, i) => ({ t: t0 + i * IN_BIN, arr: 0, dep: 0 }));
+  const put = (t, k) => { const i = Math.floor((t - t0) / IN_BIN); if (i >= 0 && i < IN_BINS) bins[i][k]++; };
+  const arr = inRows(false), dep = inRows(true);
+  for (const r of arr) if (r.ete != null) put(now + r.ete, 'arr');
+  for (const r of dep) if (r.ete != null) put(now - r.ete, 'dep');
+  for (const r of inTaxi(false)) put(now, 'arr');
+  for (const r of inTaxi(true)) put(now, 'dep');
+  inLiveBins = { bins, t0, now };
+  const nextH = arr.filter(r => r.ete != null && r.ete <= 3600).length, lastH = dep.filter(r => r.ete != null && r.ete <= 3600).length;   // in the air: due within the hour, left within it
+  const sum = `Next hour: <b>${nextH}</b> <span class="dim">arriving</span> · last hour: <b>${lastH}</b> <span class="dim">left</span>`;
+  if (bx.dataset.k !== inBuilt) {
+    bx.dataset.k = inBuilt;
+    bx.innerHTML = `<div class="pk"><span id="inPk">${sum}</span>${inChBtn('the hour before and two ahead, from the aircraft on the map')}</div>` +
+      (inSet.chart ? `<div class="bc"><canvas aria-label="Arrivals and departures every 15 minutes, from an hour ago to two hours ahead"></canvas><div class="tip" hidden></div></div>` +
+        `<div class="clg"><span><i style="background:${BD_ARR}"></i>Arrivals</span><span><i style="background:${BD_DEP}"></i>Departures</span></div>` : '');
+  } else $('inPk').innerHTML = sum;
+  inLiveChart();
+}
+function inLiveChart() {
+  const box = $('inp').querySelector('.bc'); if (!box || !inLiveBins) return;
+  const cv2 = box.querySelector('canvas'), r = cv2.getBoundingClientRect(), d = devicePixelRatio || 1; if (!r.width) return;
+  cv2.width = Math.round(r.width * d); cv2.height = Math.round(r.height * d); box.dataset.n = IN_BINS;
+  const { bins, t0, now } = inLiveBins, c = cv2.getContext('2d'), W = r.width, H = r.height, n = bins.length;
+  c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, H);
+  const L0 = 28, R0 = 6, T0 = 8, B0 = 18, cw = (W - L0 - R0) / n, bw = Math.max(3, Math.min(18, cw - 2));
+  const max = Math.max(4, ...bins.map(b => b.arr + b.dep)), top = max <= 4 ? 4 : Math.ceil(max / 2) * 2;
+  const y = v => H - B0 - v / top * (H - B0 - T0), X = i => L0 + i * cw + cw / 2;
+  c.font = '10px ui-monospace, Menlo, Consolas, monospace'; c.textBaseline = 'middle'; c.textAlign = 'right'; c.lineWidth = 1;
+  for (const v of [0, top / 2, top]) { const yy = Math.round(y(v)) + .5; c.strokeStyle = 'rgba(255,255,255,.08)'; c.beginPath(); c.moveTo(L0, yy); c.lineTo(W - R0, yy); c.stroke(); c.fillStyle = '#98989f'; c.fillText(String(v), L0 - 6, yy); }
+  const seg = (x0, v0, v1, col, a, round) => { if (v1 <= v0) return; const yt = y(v1), yb = y(v0) - (v0 > 0 ? 2 : 0); if (yb - yt < .5) return;
+    c.globalAlpha = a; c.fillStyle = col; c.beginPath();
+    if (round && c.roundRect) c.roundRect(x0, yt, bw, yb - yt, [Math.min(4, bw / 2, yb - yt), Math.min(4, bw / 2, yb - yt), 0, 0]); else c.rect(x0, yt, bw, yb - yt);
+    c.fill(); c.globalAlpha = 1; };
+  bins.forEach((b, i) => { const x0 = X(i) - bw / 2, a = bdHover == null || bdHover === i ? 1 : .55; seg(x0, 0, b.arr, BD_ARR, a, !b.dep); seg(x0, b.arr, b.arr + b.dep, BD_DEP, a, true); });
+  const xn = L0 + (now - t0) / IN_BIN * cw;
+  c.strokeStyle = 'rgba(242,242,247,.55)'; c.beginPath(); c.moveTo(Math.round(xn) + .5, T0 - 4); c.lineTo(Math.round(xn) + .5, H - B0); c.stroke();
+  c.fillStyle = '#f2f2f7'; c.textAlign = 'left'; c.fillText('now', Math.min(W - R0 - 22, xn + 4), T0);
+  c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillStyle = '#98989f';
+  bins.forEach((b, i) => { if (b.t % 3600 === 0) c.fillText(bdZ(b.t).slice(0, 2) + 'Z', L0 + i * cw, H - 4); });
+  const tip = box.querySelector('.tip');
+  if (bdHover == null || !bins[bdHover]) { tip.hidden = true; return; }
+  const b = bins[bdHover];
+  tip.innerHTML = `<i>${bdZ(b.t).slice(0, 4)}–${bdZ(b.t + IN_BIN)}</i> ${b.arr} arr · ${b.dep} dep`;
+  tip.hidden = false; const tw = tip.offsetWidth, xc = X(bdHover); tip.style.left = Math.max(2, Math.min(W - tw - 2, xc + 12 > W - tw - 2 ? xc - tw - 12 : xc + 12)) + 'px';
+}
+function inChart() { if (has('board')) { if (BD && BD.hours) bdChart(); } else inLiveChart(); }
 function inRender() {
   const p = $('inp'); if (!p || p.hidden) return;
   if (!home) { inPanel(false); return; }
@@ -3112,7 +3165,7 @@ function inRender() {
       `<div class="rh"><span>FLIGHT</span><span>TYPE</span><span>${dep ? 'TO' : 'FROM'}</span><span>ALT</span><span>GS</span><span>NM</span><span>${dep ? 'DEST' : 'ETE'}</span></div><div class="il"></div>` +
       `<div class="lg">${IN_SEP.map(([s, , c]) => `<span><i style="background:${c}8c"></i>${s} s</span>`).join('')}<span>apart</span></div>`;
   }
-  if (has('board')) inBoard(p);
+  if (has('board')) inBoard(p); else inLive(p);
   const il = p.querySelector('.il'), top = il.scrollTop, rows = inRows();
   const row = r => `<div class="r ${r.sep}${r.far ? ' far' : ''}${String(sel) === r.id || String(wantSel) === r.id ? ' on' : ''}" data-isel="${esc(r.id)}"` +
     ` title="${esc(r.cs)}${r.type ? ' ' + esc(r.type) : ''} · ${dep ? 'out' : 'from'} ${String(r.from).padStart(3, '0')}°${dep && r.ete != null ? ` · left ~${inEte(r.ete)} ago` : ''} · ${r.gs} kt, M${inMach(r.gs, r.alt).toFixed(2)} · ${Math.round(r.alt).toLocaleString()} ft${isFinite(r.gap) ? ` · ${Math.round(r.gap)} s from the nearest in sequence` : ''}">` +
@@ -3786,10 +3839,10 @@ function bdChart() {
 }
 {
   const p = $('inp');
-  const at = e => { const box = p.querySelector('.bc'); if (!box || !BD || !BD.hours) return null; const n = BD.hours.filter(x => x.h >= BD.now_h).length, r = box.getBoundingClientRect(), cw = (r.width - 34) / n, i = Math.floor((e.clientX - r.left - 28) / cw); return i >= 0 && i < n ? i : null; };
-  p.addEventListener('pointermove', e => { const i = e.target.closest('.bc') ? at(e) : null; if (i !== bdHover) { bdHover = i; if (BD && BD.hours) bdChart(); } });
-  p.addEventListener('pointerleave', () => { if (bdHover != null) { bdHover = null; if (BD && BD.hours) bdChart(); } });
-  addEventListener('resize', () => { if (inOpen() && BD && BD.hours) bdChart(); });
+  const at = e => { const box = p.querySelector('.bc'); if (!box) return null; const n = has('board') ? (BD && BD.hours ? BD.hours.filter(x => x.h >= BD.now_h).length : 0) : IN_BINS; if (!n) return null; const r = box.getBoundingClientRect(), cw = (r.width - 34) / n, i = Math.floor((e.clientX - r.left - 28) / cw); return i >= 0 && i < n ? i : null; };
+  p.addEventListener('pointermove', e => { const i = e.target.closest('.bc') ? at(e) : null; if (i !== bdHover) { bdHover = i; inChart(); } });
+  p.addEventListener('pointerleave', () => { if (bdHover != null) { bdHover = null; inChart(); } });
+  addEventListener('resize', () => { if (inOpen()) inChart(); });
 }
 
 // on phones, and when the header has no room for them all, the altitude filter, BOARD and the replays button move into its ⋯ menu;
