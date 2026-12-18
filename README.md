@@ -46,7 +46,8 @@ A site can also run as a Cloudflare Worker, with no server of its own. `tools/bu
 reach the Worker's code), and the airports, procedures and FAA chart index cut into small files under `_data/`
 (airports in 5-degree tiles, procedures one file per airport, charts by the ident's first two letters), which the
 Worker reads only as a request needs them. `worker/src/` is the Worker: the same `/api/live` endpoints, with the same
-answers. Ground maps go in an R2 bucket bound as `GROUND`, or this Cloudflare location's cache without one.
+answers, except ground maps: Overpass doesn't answer Cloudflare, so the Worker answers `{state: "browser"}` and the page
+asks Overpass itself and keeps the map in the browser for 30 days.
 
 A site's own data comes from a provider in TypeScript, as `providers()` in `site.py` does for the Python server:
 

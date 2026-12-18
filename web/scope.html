@@ -1064,25 +1064,72 @@ function drawProcs(c) {
   }
 }
 
-// airport ground maps from OpenStreetMap (the server fetches an airport the first time it's looked at)
+// airport ground maps from OpenStreetMap: the server's copy (the Python server fetches an airport the first time it's
+// looked at), or, where the server says "browser" (a Cloudflare Worker, which Overpass doesn't answer), the page asks
+// Overpass itself and keeps the map in this browser for 30 days
 const ground = new Map();              // ident -> {tw, tl, ap, tm, pp, hp} | 'pending' | 'none'
 const groundAsked = new Map(), groundAsking = new Set();
 function loadGround() {
-  const ids = [];
+  const ids = new Map();
   eachScope(() => { if (!L.taxi || view.half >= 4) return; const vn = viewNm() + 3;
-    for (const h of [apt, home]) if (h && !ids.includes(h[0]) && gc(view.lat, view.lon, h[5], h[6]) < vn) ids.push(h[0]);
-    for (const a of areaAps.values()) if ('LM'.includes(a[8]) && !ids.includes(a[0]) && gc(view.lat, view.lon, a[5], a[6]) < vn) ids.push(a[0]); });
-  // each asked on its own: a map the server doesn't have yet can take a minute (it waits on OpenStreetMap's Overpass)
-  for (const id of ids.slice(0, 3)) {
+    for (const h of [apt, home]) if (h && !ids.has(h[0]) && gc(view.lat, view.lon, h[5], h[6]) < vn) ids.set(h[0], h);
+    for (const a of areaAps.values()) if ('LM'.includes(a[8]) && !ids.has(a[0]) && gc(view.lat, view.lon, a[5], a[6]) < vn) ids.set(a[0], a); });
+  // each asked on its own: a map not kept yet can take a minute (OpenStreetMap's Overpass is often busy)
+  for (const [id, a] of [...ids].slice(0, 3)) {
     const g = ground.get(id); if (g && g !== 'pending') continue;
     if (groundAsking.has(id) || Date.now() - (groundAsked.get(id) || 0) < 6000) continue;
     groundAsked.set(id, Date.now()); groundAsking.add(id);
     if (!g) { ground.set(id, 'pending'); setGroundNote(); }
-    fetch('/api/live/ground?id=' + encodeURIComponent(id)).then(r => r.json()).then(j => {
-      if (j.state) ground.set(id, j.state === 'pending' ? 'pending' : 'none');
-      else { ground.set(id, j); groundGen++; mapKey = ''; }
-    }).catch(() => {}).finally(() => { groundAsking.delete(id); setGroundNote(); });
+    fetch('/api/live/ground?id=' + encodeURIComponent(id)).then(r => r.json())
+      .then(j => j.state === 'browser' ? groundHere(id, a[5], a[6]) : j)
+      .then(j => {
+        if (j.state) ground.set(id, j.state === 'pending' ? 'pending' : 'none');
+        else { ground.set(id, j); groundGen++; mapKey = ''; }
+      }).catch(() => ground.set(id, 'none')).finally(() => { groundAsking.delete(id); setGroundNote(); });
   }
+}
+const GROUND_KINDS = 'taxiway|taxilane|apron|terminal|parking_position|holding_position', GROUND_DAYS = 30;
+async function groundHere(id, lat, lon) {
+  const key = location.origin + '/ground-map/' + id, box = window.caches && await caches.open('scope-ground').catch(() => null);
+  const have = box && await box.match(key);
+  if (have && Date.now() - Number(have.headers.get('x-fetched')) < GROUND_DAYS * 864e5) return have.json();
+  const q = area => `[out:json][timeout:25];${area === '(area.a)' ? `area["icao"="${id}"]["aeroway"="aerodrome"]->.a;` : ''}(nwr${area}["aeroway"~"^(${GROUND_KINDS})$"];);out geom;`;
+  let els = await overpass(q('(area.a)'));
+  if (!els.length) els = await overpass(q(`(around:3500,${lat},${lon})`));
+  const g = groundBuild(els);
+  if (box) box.put(key, new Response(JSON.stringify(g), { headers: { 'content-type': 'application/json', 'x-fetched': String(Date.now()) } })).catch(() => {});
+  return g;
+}
+// Overpass, tried again while it says it's at capacity (502/503/504/429 come back at once then), for up to 2 minutes
+async function overpass(q) {
+  const until = Date.now() + 120000;
+  for (let wait = 2000; ; wait *= 2) {
+    const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: new URLSearchParams({ data: q }) });
+    if (r.ok) return (await r.json()).elements || [];
+    if (![429, 502, 503, 504].includes(r.status) || Date.now() + wait > until) throw new Error('overpass ' + r.status);
+    await new Promise(ok => setTimeout(ok, wait));
+  }
+}
+// Overpass's elements as the server's ground map: {tw, tl: [[ref, pts]], ap, hp: [pts], tm: [[name, pts]], pp: [[ref, lat, lon]]}
+function groundBuild(els) {
+  const r5 = x => Math.round(x * 1e5) / 1e5, pts = g => g.filter(Boolean).map(p => [r5(p.lat), r5(p.lon)]);
+  const out = { tw: [], tl: [], ap: [], tm: [], pp: [], hp: [] };
+  for (const e of els) {
+    const t = e.tags || {}, k = t.aeroway, ref = t.ref || t.name || '';
+    if (e.type === 'node') { if (k === 'parking_position') out.pp.push([ref, r5(e.lat), r5(e.lon)]); continue; }
+    const rings = e.type === 'way' ? [pts(e.geometry || [])]
+      : (e.members || []).filter(m => (m.role === 'outer' || m.role === '') && m.type === 'way').map(m => pts(m.geometry || []));
+    for (const g of rings) {
+      if (g.length < 2) continue;
+      if (k === 'taxiway') out.tw.push([ref, g]);
+      else if (k === 'taxilane') out.tl.push([ref, g]);
+      else if (k === 'apron') out.ap.push(g);
+      else if (k === 'terminal') out.tm.push([t.name || '', g]);
+      else if (k === 'holding_position') out.hp.push(g);
+      else if (k === 'parking_position') { const c = g[g.length >> 1]; out.pp.push([ref, c[0], c[1]]); }
+    }
+  }
+  return out;
 }
 let groundGen = 0;
 function setGroundNote() {
