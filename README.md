@@ -99,7 +99,8 @@ directory on `sys.path`, so `site.py` can `import` the site's other modules and 
     aircraft from an `aircraft` endpoint: `?hex=` returns `{ok, hex, t, src, ac: the feed's readsb record, db:{desc, ownOp,
     year}, country:[name, ISO], typeinfo:{desc, engines, kind, wake}, photo:{src, link, by}}`; `scope.aircraft.Lookup` gives
     the country and type), `servers` (a server picker; then `traffic`, `world` and
-    `atis` get a `server=` keyword, from the page's `srv`), `atc`, `flight` and `timelapse` (a header
+    `atis` get a `server=` keyword, from the page's `srv`), `atc` (also the airport card's Inbounds panel: the picked airport's arrivals in order of time to go, coloured by
+    the spacing between them, from the live feed and the `world` feed's filed destinations; `inbounds` turns on that panel alone), `flight` and `timelapse` (a header
     button listing a site's recordings and a playback bar for them, served by a `timelapse` endpoint (atc-at-home's sim
     replays): `?a=list` returns `{recs, note}`, `?a=frames&id=&from=&every=` their snapshots; a recording may carry
     `clock: "elapsed"` with `zero` (the bar counts from it instead of showing the time of day), `speeds`, `speed`,
