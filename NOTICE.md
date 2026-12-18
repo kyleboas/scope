@@ -22,6 +22,9 @@ feeds are in that site's NOTICE):
 - **Aircraft types and address countries** (`livedata/aircraft.json`, from `tools/build_aircraft.py`): ICAO type designators
   (ICAO Doc 8643) as compiled by tar1090-db (<https://github.com/wiedehopf/tar1090-db>), and the ICAO 24-bit address blocks by
   country (ICAO Annex 10 Vol III) as listed by tar1090 (<https://github.com/wiedehopf/tar1090>).
+- **Airline callsigns** (`web/geo/airlines.json`, from `tools/build_airlines.py`: radio callsigns and airline names to ICAO
+  codes) are from the OpenFlights airline database (<https://openflights.org/data.html>), available under the Open Database
+  License (ODbL) 1.0: <https://opendatacommons.org/licenses/odbl/1-0/>; `airlines.json` is a derived database under the same licence.
 - **FAA charts** (airport diagrams and procedures) are the FAA's (d-TPP, U.S. Government work, public domain), linked on
   aeronav.faa.gov; the cycle's index is fetched at run time and cached for the cycle. Not for navigation.
 - **ATIS** is from atis.info (FAA D-ATIS); **METARs**, and the weather layers' **SIGMETs, G-AIRMETs, CWAs and PIREPs**,

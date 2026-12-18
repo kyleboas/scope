@@ -87,7 +87,7 @@
   #card .x { float:right; padding:0 4px; }
   #card .fq { display:grid; grid-template-columns:max-content max-content 1fr; gap:3px 12px; margin:5px 0 12px; max-height:220px; overflow:auto; color:var(--dim); }
   #card .fq span:nth-child(3n+2) { font-family:var(--mono); }
-  #card #lwLink, #card #bdLink { display:inline-block; padding:3px 0; }
+  #card #lwLink, #card #inLink { display:inline-block; padding:3px 0; }
   #card .fq span:nth-child(3n+2), #card .fq a { color:var(--fg); text-decoration:none; }
   #card .fq a:hover { text-decoration:underline; }
   #card .fq a.on { color:var(--bg, #000); background:var(--fg); }
@@ -242,20 +242,10 @@
     body.bdOpen, body.bdOpen.noApt.noCard, body.bdOpen.sideShut:not(.listOpen) { grid-template-columns:1fr 330px; } body.bdOpen #side, body.bdOpen.sideShut:not(.listOpen) #side { display:flex; }
   }
   #bdp[hidden] { display:none; } #bdp .dim { color:var(--dim); } #bdp .bh { padding:0 6px 4px 10px; } #bdp .bh b { color:var(--fg); font-size:13px; } #bdp .x { float:right; padding:0 4px; }
-  #bdp .pk { padding:0 10px 6px; white-space:normal; } #bdp .pk b { color:var(--fg); font-weight:600; }
-  #bdp .bc { position:relative; flex:none; height:120px; margin:0 6px; touch-action:none; } #bdp .bc canvas { display:block; width:100%; height:100%; }
-  #bdp .tip { position:absolute; top:2px; pointer-events:none; background:#1c1c1e; border:1px solid var(--line); border-radius:5px; padding:2px 7px; font:11px/1.4 var(--mono); color:var(--fg); white-space:nowrap; }
-  #bdp .tip[hidden] { display:none; } #bdp .tip i { font-style:normal; color:var(--dim); }
-  #bdp .lg { display:flex; flex-wrap:wrap; gap:2px 12px; padding:4px 10px 6px; font-size:11px; color:var(--dim); } #bdp .lg span { display:inline-flex; align-items:center; gap:5px; }
-  #bdp .lg i { display:inline-block; width:10px; height:10px; border-radius:2px; } #bdp .lg i.ty { height:0; width:14px; border-top:2px dashed #c7c7cc; border-radius:0; }
-  #bdp .lg i.fa { background:linear-gradient(90deg, #3987e559 50%, #d9592659 50%); }
-  #bdp .tb { display:flex; gap:2px; padding:2px 8px; border-top:1px solid var(--line); } #bdp .tb button { flex:1; } #bdp .tb button.on { color:var(--fg); background:var(--alt); } #bdp .tb i { font-style:normal; color:var(--dim); }
-  #bdp .rh, #bdp .r { display:grid; grid-template-columns:6ch 8ch 5ch minmax(0, 1fr); gap:0 8px; padding:2px 10px; white-space:nowrap; } #bdp .rh { color:var(--dim); padding-top:4px; } #bdp .rh > * { font-size:10px; letter-spacing:.06em; }
-  #bdp .bl { flex:1 1 auto; min-height:80px; overflow:auto; overscroll-behavior:contain; }
-  #bdp .r b { color:var(--fg); font-weight:normal; overflow:hidden; text-overflow:ellipsis; } #bdp .r.past { opacity:.5; } #bdp .r.lv { cursor:pointer; } #bdp .r.lv:hover { background:var(--alt); }
-  #bdp .r i { font-style:normal; color:#6ee36e; font-size:10px; } #bdp .s-cancelled { color:var(--bad); } #bdp .s-approach, #bdp .s-taxiing, #bdp .s-taxiingin { color:var(--fg); }
-  #bdp .now { margin:2px 10px; border-top:1px solid #636366; font-size:10px; color:var(--dim); text-align:right; line-height:1.2; }
-  #bdp #bdBack { padding:2px 6px; margin:0 0 4px -6px; color:var(--fg2); }
+  #inp .pk { padding:0 10px 6px; white-space:normal; } #inp .pk b { color:var(--fg); font-weight:600; }
+  #inp .bc { position:relative; flex:none; height:120px; margin:0 6px; touch-action:none; } #inp .bc canvas { display:block; width:100%; height:100%; }
+  #inp .tip { position:absolute; top:2px; pointer-events:none; background:#1c1c1e; border:1px solid var(--line); border-radius:5px; padding:2px 7px; font:11px/1.4 var(--mono); color:var(--fg); white-space:nowrap; }
+  #inp .tip[hidden] { display:none; } #inp .tip i { font-style:normal; color:var(--dim); }
   #bdp .al { flex:1 1 auto; min-height:0; overflow:auto; overscroll-behavior:contain; }
   #bdp .lb { display:grid; grid-template-columns:2ch minmax(0, 1fr) 3ch 3ch 4ch 7ch; gap:0 9px; align-items:baseline; padding:4px 16px 4px 10px; border-top:1px solid #2a2a2c; cursor:pointer; }
   #bdp .lb > span:nth-child(n+3) { text-align:right; font-variant-numeric:tabular-nums; color:var(--fg); } #bdp .lb > span:first-child { color:var(--dim); text-align:right; }
@@ -265,25 +255,32 @@
   #bdp .lb.hd button { position:relative; overflow:visible; white-space:nowrap; padding:2px 0; font-size:10px; letter-spacing:.06em; text-align:right; color:var(--dim); } #bdp .lb.hd button:hover { background:none; color:var(--fg); } #bdp .lb.hd button.on { color:var(--fg); } #bdp .lb.hd button.on::after { content:attr(data-dir); position:absolute; left:100%; margin-left:1px; }
   #bdp .note { padding:6px 10px 0; font-size:11px; color:var(--dim); white-space:normal; }
   /* the picked airport's inbounds (feature 'atc' or 'inbounds'): its arrivals in order of time to go, coloured by how close each is to the next */
-  #inp { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; padding:9px 0 6px; background:var(--card); font:12px/1.45 var(--mono); color:var(--fg2); }
+  #inp { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; padding:9px 0 6px; background:var(--card); font:13px/1.5 var(--sans); color:var(--fg2); font-variant-numeric:tabular-nums; }
   body.inOpen #card { display:none !important; }
   @media (min-width: 821px) and (min-height: 501px) {
     body.inOpen, body.inOpen.noApt.noCard, body.inOpen.sideShut:not(.listOpen) { grid-template-columns:1fr 330px; } body.inOpen #side, body.inOpen.sideShut:not(.listOpen) #side { display:flex; }
   }
-  #inp[hidden] { display:none; } #inp .dim { color:var(--dim); } #inp .bh { padding:0 6px 4px 10px; } #inp .bh b { color:var(--fg); font-size:13px; } #inp .x { float:right; padding:0 4px; }
+  #inp[hidden] { display:none; } #inp .dim { color:var(--dim); } #inp .bh { padding:0 6px 4px 10px; } #inp .bh b { color:var(--fg); font:600 14px var(--sans); } #inp .x { float:right; padding:0 4px; }
   #inp .ctl { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; padding:4px 10px 6px; border-bottom:1px solid var(--line); color:var(--dim); font-size:11px; }
-  #inp .ctl input { width:3.6ch; background:none; color:var(--fg); border:0; border-bottom:1px solid var(--line); font:12px var(--mono); padding:1px 0; text-align:center; outline:none; }
+  #inp .ctl input { width:3.6ch; background:none; color:var(--fg); border:0; border-bottom:1px solid var(--line); font:13px var(--sans); padding:1px 0; text-align:center; outline:none; }
   #inp .ctl input:focus { border-color:var(--fg2); } #inp .ctl button { padding:2px 6px; font-size:11px; } #inp .ctl button.on { color:var(--fg); background:var(--alt); }
-  #inp .rh, #inp .r { display:grid; grid-template-columns:minmax(0, 8ch) 4ch 4ch 5ch 3ch 4ch 5ch; gap:0 6px; padding:2px 10px 2px 7px; border-left:3px solid transparent; white-space:nowrap; }
+  #inp .rh, #inp .r { display:grid; grid-template-columns:minmax(0, 1fr) 4.5ch 2.2ch 5.5ch 3.5ch 4.5ch 5ch; gap:0 6px; padding:2px 10px; white-space:nowrap; }
   #inp .rh { color:var(--dim); padding-top:5px; } #inp .rh > * { font-size:10px; letter-spacing:.06em; } #inp .r > :nth-child(n+3), #inp .rh > :nth-child(n+3) { text-align:right; font-variant-numeric:tabular-nums; }
+  #inp .tb { display:flex; gap:2px; padding:2px 8px 4px; } #inp .tb button { flex:1; font-size:12px; } #inp .tb button.on { color:var(--fg); background:var(--alt); }
+  #inp .sh, #inp .s { display:grid; grid-template-columns:minmax(0, 1fr) 5.5ch 11ch 5ch; gap:0 6px; padding:2px 10px; white-space:nowrap; } #inp .sh { color:var(--dim); } #inp .sh > * { font-size:10px; letter-spacing:.06em; }
+  #inp .s b { color:var(--fg); font-weight:500; overflow:hidden; text-overflow:ellipsis; } #inp .s > span:nth-child(3) { color:var(--dim); overflow:hidden; text-overflow:ellipsis; } #inp .s > span:last-child, #inp .sh > span:last-child { text-align:right; }
+  #inp .s.lv { cursor:pointer; } #inp .s.lv:hover { background:var(--alt); } #inp .s .st-taxiing, #inp .s .st-atthegate { color:var(--fg); } #inp .s .st-cancelled { color:var(--bad); }
   #inp .il { flex:1 1 auto; min-height:80px; overflow:auto; overscroll-behavior:contain; }
-  #inp .r { cursor:pointer; } #inp .r:hover { background:var(--alt); } #inp .r b { color:var(--fg); font-weight:normal; overflow:hidden; text-overflow:ellipsis; }
-  #inp .r.hl b, #inp .r.hl > :nth-child(3) { font-weight:700; } #inp .r.on { box-shadow:inset 0 0 0 1px var(--fg2); } #inp .r.far { opacity:.6; }
-  #inp .r.s10 { border-left-color:#fffa9f; background:#fffa9f1f; } #inp .r.s30 { border-left-color:#80daeb; background:#80daeb1a; }
-  #inp .r.s60 { border-left-color:#daceca; background:#daceca14; } #inp .r.s120 { border-left-color:#8e8e93; }
+  #inp .r { cursor:pointer; } #inp .r:hover { background:var(--alt); } #inp .r b { color:var(--fg); font-weight:500; overflow:hidden; text-overflow:ellipsis; }
+  #inp .r > :nth-child(3), #inp .rh > :nth-child(3) { text-align:center; } #inp .ar { display:inline-block; font-weight:600; line-height:1; } #inp .r.on { box-shadow:inset 0 0 0 1px var(--fg2); } #inp .r.far > :nth-child(n+2) { color:var(--dim); }
+  #inp .r.s10 { background:#fffa9f26; } #inp .r.s30 { background:#80daeb21; } #inp .r.s60 { background:#daceca1a; } #inp .r.s120 { background:#8e8e9314; }
   #inp .gh { margin:6px 10px 2px; padding-top:3px; border-top:1px solid #636366; font-size:10px; letter-spacing:.06em; color:var(--dim); }
   #inp .lg { display:flex; flex-wrap:wrap; gap:2px 10px; padding:5px 10px 0; border-top:1px solid var(--line); font-size:11px; color:var(--dim); } #inp .lg span { display:inline-flex; align-items:center; gap:4px; }
-  #inp .lg i { display:inline-block; width:3px; height:10px; } #inp .note { padding:6px 10px 0; font-size:11px; color:var(--dim); white-space:normal; }
+  #inp .clg { display:flex; gap:2px 12px; padding:2px 10px 6px; font-size:11px; color:var(--dim); } #inp .clg span { display:inline-flex; align-items:center; gap:5px; }
+  #inp .clg i { display:inline-block; width:10px; height:10px; border-radius:2px; } #inp .clg i.ty { height:0; width:14px; border-top:2px dashed #c7c7cc; border-radius:0; }
+  #inp .bx .pk { display:flex; align-items:center; gap:8px; } #inp .bx .pk > span { flex:1; } #inp #inCh { display:flex; padding:3px 5px; color:var(--dim); } #inp #inCh svg { width:15px; height:15px; } #inp #inCh:hover { color:var(--fg); } #inp #inCh.on { color:var(--fg); background:var(--alt); }
+  #inp #inAll { padding:2px 6px; margin:0 0 4px -6px; color:var(--fg2); font-size:12px; }
+  #inp .lg i { display:inline-block; width:10px; height:10px; border-radius:2px; } #inp .note { padding:6px 10px 0; font-size:11px; color:var(--dim); white-space:normal; }
   /* ATC (header button): the airports with ATC open and their inbound flights */
   #atcBtn.on { color:#5ac8fa; }
   #atcp { position:absolute; right:8px; top:var(--top); z-index:4; width:min(360px, calc(100% - 16px)); max-height:calc(100% - var(--top) - 8px); overflow:auto; background:var(--bg);
@@ -373,7 +370,7 @@
   <div id="tlbar" hidden></div>
   <div id="idle">Paused after a while without input.<br>Tap anywhere to resume.</div>
   <div class="flt" id="flt" title="Pick an airport, then show only its arrivals and/or departures. OTHERS: what the aircraft it leaves out look like">
-    <button data-f="all">ALL</button><button data-f="arr">ARR</button><button data-f="dep">DEP</button><button data-f="both">ARR+DEP</button><button data-h title="The aircraft left out by ARR / DEP (click to change): grey with a dim data tag, grey with a short tag (altitude and wake category), grey dots without tags, or hidden">OTHERS TAGS</button><button data-t id="fltTags" hidden title="Data tags while zoomed out past 60 nm: on or off (the layers' &quot;Zoomed out past 60 nm&quot;)">TAGS</button><button data-i id="fltIn" hidden title="The picked airport's inbounds: its arrivals in order of time to go, coloured by the spacing between them">INBOUNDS</button>
+    <button data-f="all">ALL</button><button data-f="arr">ARR</button><button data-f="dep">DEP</button><button data-f="both">ARR+DEP</button><button data-h title="The aircraft left out by ARR / DEP (click to change): grey with a dim data tag, grey with a short tag (altitude and wake category), grey dots without tags, or hidden">OTHERS TAGS</button><button data-t id="fltTags" hidden title="Data tags while zoomed out past 60 nm: on or off (the layers' &quot;Zoomed out past 60 nm&quot;)">TAGS</button><button data-i id="fltIn" hidden title="The picked airport's inbounds and departures, in order, coloured by the spacing between them">BOARD</button>
   </div>
 </div>
 <div id="side">
@@ -1367,11 +1364,12 @@ function drawAircraft() {
     const col = isSel ? COL.sel : out || cst ? COL.dbDim : COL.db;   // an emergency's tag looks like any other, its label red after the callsign
     const lx = px + 10*d, ly = py - 12*d, bx = lx + 3*d, fs = TAG(a.ground ? 10 : 11), lh = (fs + 2) * d;
     const l3 = !a.ground && a.l3 ? a.l3 : '';                // a.l3: the site's third line (sim replays: assigned heading and altitude)
-    if (!tagFits(px - 3*d, ly - 2*d - fs * d, bx + Math.max(a.cs.length, 7) * .62 * fs * d, Math.max(py + 3*d, ly - 2*d + (l3 ? 2 : 1) * lh + 3*d), isSel || isHov || emer || keep || (out ? 2 : 0))) continue;
+    const tcs = showCs(a.cs);
+    if (!tagFits(px - 3*d, ly - 2*d - fs * d, bx + Math.max(tcs.length, 7) * .62 * fs * d, Math.max(py + 3*d, ly - 2*d + (l3 ? 2 : 1) * lh + 3*d), isSel || isHov || emer || keep || (out ? 2 : 0))) continue;
     tagNow.add(a.id);
     ctx.strokeStyle = col; ctx.lineWidth = d; ctx.beginPath(); ctx.moveTo(px + 4*d, py - 4*d); ctx.lineTo(lx, ly); ctx.stroke();
     ctx.font = FONT(fs); ctx.fillStyle = col;
-    const l1 = a.cs + (radioTalk.has(a.cs) ? ' ◀' : '');
+    const l1 = tcs + (radioTalk.has(a.cs) ? ' ◀' : '');
     ctx.fillText(l1, bx, ly - 2*d);
     if (emer) { ctx.fillStyle = COL.alert; ctx.fillText(' ' + a.emer, bx + ctx.measureText(l1).width, ly - 2*d); ctx.fillStyle = col; }
     const l2 = a.ground ? (a.gt != null ? a.gt : a.gs > 2 ? groundTag(a) : '') : a3(a.alt) + (a.vs > 300 ? '↑' : a.vs < -300 ? '↓' : ' ') + ' ' + String(Math.round(a.gs / 10)).padStart(2, '0') + (cst ? ' CST' : '');
@@ -1481,7 +1479,7 @@ function drawWorld() {
       const wo = w.k === 1 || w.k === 4;         // filtered out: a full tag only with TAGS, in dim green, never forced, not zoomed far out
       if (wo ? w.m !== 'tag' || view.half > 300 : w.k !== 0 && w.k !== 3) continue;
       const [x, y, z] = proj(w.p[0], w.p[1]); if (!tagInView(x, y, z)) continue;
-      const [hex, , , , gs, alt, , cs] = w.r, c = wo ? (w.est ? '#2c5a2c' : COL.dbDim) : w.est ? COL.dbDim : COL.db, lx = x + 10*d, ly = y - 12*d;
+      const [hex, , , , gs, alt, , cs0] = w.r, cs = cs0 && showCs(cs0), c = wo ? (w.est ? '#2c5a2c' : COL.dbDim) : w.est ? COL.dbDim : COL.db, lx = x + 10*d, ly = y - 12*d;
       if (!tagFits(x - 3*d, ly - 2*d - fs * d, lx + 3*d + Math.max((cs || hex).length, 7) * .62 * fs * d, Math.max(y + 3*d, ly - 2*d + wl + 3*d), wo ? 2 : fOn)) continue;
       if (++n > 400 && (!fOn || wo)) { if (!wo) tagMiss++; break; }
       tagNow.add(wk(w)); ctx.globalAlpha = wo ? othA() : 1;
@@ -2188,7 +2186,7 @@ function renderCard1() {
     card.innerHTML = aptHead() +
       (fq.length || ils.length ? `<h3>Frequencies</h3><div class="fq">${fq.map(f => `<span>${esc(f[0])}</span><span><a href="${lwUrl(home[0], f[2])}" target="_blank" data-fq="${f[2].toFixed(3)}" class="${lwOpen() && lwId === home[0] && lwFq === f[2].toFixed(3) ? 'on' : ''}" title="LiveATC.net's feeds on this frequency, in the LiveATC tab: Listen on one plays it">${f[2].toFixed(3)}</a></span><span>${esc(f[1] && f[1] !== f[0] ? f[1] : '')}</span>`).join('')}` +
         `${ils.map(([e, l]) => `<span>${esc(l[0] + ' ' + e)}</span><span>${l[2].toFixed(2)}</span><span>${esc(l[1])} · ${Math.round(l[3])}° true${l[6] ? ` · glideslope ${l[6]}°` : ''}</span>`).join('')}</div>` : '') +
-      radioCard() + `<a href="${lwUrl(home[0])}" target="_blank" id="lwLink" title="Opens LiveATC.net's page for this airport in a new tab, which follows the airport you pick">${lwOpen() ? (lwId === home[0] ? 'In the LiveATC tab' : 'Show in the LiveATC tab') : 'Listen on LiveATC.net'} ↗</a>` + (has('board') ? '<br><a href="#" id="bdLink" title="Its departures and arrivals, and its traffic hour by hour">Departures and arrivals board</a>' : '') + (inOk() ? '<br>' + inLink() : '') + atisCard() + procCard() + chartCard();
+      radioCard() + `<a href="${lwUrl(home[0])}" target="_blank" id="lwLink" title="Opens LiveATC.net's page for this airport in a new tab, which follows the airport you pick">${lwOpen() ? (lwId === home[0] ? 'In the LiveATC tab' : 'Show in the LiveATC tab') : 'Listen on LiveATC.net'} ↗</a>` + (inOk() ? '<br>' + inLink() : '') + atisCard() + procCard() + chartCard();
     if (lwOpen() && lwId !== home[0]) lwGo(home[0]);
   } else { card.style.display = 'none'; return; }
   card.style.display = 'block';
@@ -2205,7 +2203,6 @@ function renderCard1() {
     const k = [home[0], el.dataset.pk, el.dataset.pn];
     procSel = procSel && procSel.join('|') === k.join('|') ? null : k; mapKey = ''; renderCard();
   });
-  if ($('bdLink')) $('bdLink').onclick = e => { e.preventDefault(); bdInto(home); };
   $('cardX').onclick = () => { if (sel) select(null); else { homeCardShut = true; document.body.classList.remove('listOpen'); renderCard(); } };
 }
 // live audio: SITE.audio maps an airport to its feeds, [[label, stream URL], ...]; any MP3/AAC/Ogg stream the
@@ -2932,7 +2929,7 @@ function atcPanel() {
       return `<div class="ap" data-ap="${esc(o.icao)}"><b>${esc(o.icao)}</b><span class="n">${n} <i>inbound</i></span>` +
         `<span class="nm">${esc(o.ap ? o.ap[2] : '')}</span><span></span>` +
         `<span class="f">${o.atc.map(t => esc(ATC_ABBR[t] || t)).join(' · ')}</span>` +
-        (open && o.ap ? `<span class="gos"><button class="go" data-go="${esc(o.icao)}">Go to ${esc(o.icao)} →</button><button class="go" data-gin="${esc(o.icao)}">Inbounds →</button></span>` : '') + '</div>' +
+        (open && o.ap ? `<span class="gos"><button class="go" data-go="${esc(o.icao)}">Go to ${esc(o.icao)} →</button><button class="go" data-gin="${esc(o.icao)}">Board →</button></span>` : '') + '</div>' +
         (open ? `<div class="inb">${n ? o.inbound.map(r => `<span class="cs" data-ac="${esc(r.id)}" data-apt="${esc(o.icao)}">${esc(r.cs)}</span>` +
           `<span class="d" data-ac="${esc(r.id)}" data-apt="${esc(o.icao)}">${esc(r.type || '')}</span>` +
           `<span data-ac="${esc(r.id)}" data-apt="${esc(o.icao)}">${fl(r)}</span>` +
@@ -2968,20 +2965,19 @@ async function loadAtc() {
 // ------------------------------------------------------------------ the picked airport's inbounds (feature 'atc', or 'inbounds')
 // kyleboas.com's Infinite Flight inbounds tool in the side panel: the airport's arrivals (the live feed's, then the worldwide feed's
 // by filed destination, r[10]) in order of time to go at their ground speed, each coloured by how close it is to the one ahead or
-// behind (10, 30, 60, 120 s). FROM: the bearing from the airport, so a range of it (FROM ... SPLIT) can be bolded, or split off
-// into its own sequence for an airport landing on more than one runway. Positions are carried on every second.
-function inOk() { return has('atc') || has('inbounds'); }
+// behind (10, 30, 60, 120 s). FROM: an arrow pointing the way it is from the airport. Positions are carried on every second.
+function inOk() { return has('atc') || has('inbounds') || has('board'); }   // livescope: its 'board'
 function inOpen() { const p = $('inp'); return !!p && !p.hidden; }
 const IN_SEP = [[10, 's10', '#fffa9f'], [30, 's30', '#80daeb'], [60, 's60', '#daceca'], [120, 's120', '#8e8e93']];
-let inSet = (() => { try { return { lo: '', hi: '', split: false, max: '', ...JSON.parse(localStorage.getItem(KEY + '-inb')) }; } catch (e) { return { lo: '', hi: '', split: false, max: '' }; } })();
+let inSet = (() => { try { return { max: '', tab: 'arr', ...JSON.parse(localStorage.getItem(KEY + '-inb')) }; } catch (e) { return { max: '', tab: 'arr' }; } })();
 let inHeld = 0, inBuilt = '';                       // inHeld: a press on the list, so it isn't redrawn under the click
-function inLink() { return '<a href="#" id="inLink" title="Its arrivals in order, with time to go and the spacing between them">Inbounds</a>'; }
+function inLink() { return '<a href="#" id="inLink" title="Its arrivals and departures: in the air in order, with time to go and the spacing between them; taxiing; and on sites with schedules, those still to come">Arrivals and departures board</a>'; }
 function inPanel(on) {
   if (on && !home) return;
   if (on && bdOpen()) bdPanel(false);
   $('inp').hidden = !on; document.body.classList.toggle('inOpen', on);
   if (on && small.matches) document.body.classList.add('listOpen');
-  if (on) { inBuilt = ''; worldFetchT = 0; loadWorld(); }
+  if (on) { inBuilt = ''; worldFetchT = 0; loadWorld(); loadAirlines(); }
   inRender(); updateSide(); resize(); renderFlt();
 }
 function inInit() {
@@ -2990,7 +2986,9 @@ function inInit() {
   p.addEventListener('pointerdown', e => { if (e.target.closest('.il')) inHeld = Date.now() + 600; });
   p.addEventListener('click', e => {
     if (e.target.closest('#inX')) { inPanel(false); return; }
-    if (e.target.closest('#inSp')) { inSet.split = !inSet.split; inSave(); return; }
+    if (e.target.closest('#inCh')) { inSet.chart = !inSet.chart; inSave(); return; }
+    if (e.target.closest('#inAll')) { bdPanel(true); bdList(); return; }
+    const tb = e.target.closest('[data-itab]'); if (tb) { inSet.tab = tb.dataset.itab; inSave(); return; }
     const r = e.target.closest('[data-isel]'); if (!r) return;
     const id = r.dataset.isel, live = S && S.aircraft.find(a => String(a.id) === id);
     if (live) { select(live.id); inRender(); return; }
@@ -3004,24 +3002,76 @@ function inCarry(r) {                                // a worldwide row's positi
   const [, la, lo, trk, gs, , ts] = r, dt = Math.min(1200, Math.max(0, Date.now() / 1000 - ts));
   return gs > 30 ? dest(la, lo, trk, gs / 3600 * dt) : [la, lo];
 }
+// Infinite Flight's callsigns are spoken ones ("Speedbird 287 Heavy"): in data tags and the inbounds panel they're written as on
+// a real scope, the ICAO code and the number (BAW287), by the radio callsign or the airline's name (web/geo/airlines.json, from
+// OpenFlights, loaded on sites with 'atc'); a callsign without a space (already ICAO) or not known stays as it is
+let AIRLINES = null, airlinesAsked = false;
+function loadAirlines() {
+  if (airlinesAsked || !has('atc')) return; airlinesAsked = true;   // only Infinite Flight's callsigns are spoken ones
+  geo('airlines').then(j => { AIRLINES = j; csMemo.clear(); mapKey = ''; worldGen++; inRender(); }).catch(() => { airlinesAsked = false; });
+}
+const csMemo = new Map();
+function showCs(cs) {
+  cs = String(cs || ''); if (!AIRLINES || !cs.includes(' ')) return cs;
+  let v = csMemo.get(cs); if (v === undefined) { v = inCs(cs); if (csMemo.size > 5000) csMemo.clear(); csMemo.set(cs, v); }
+  return v;
+}
+function inCs(cs) {
+  cs = String(cs || '').trim().replace(/\s+(heavy|super)$/i, ''); if (!cs) return '----';
+  const m = AIRLINES && cs.includes(' ') && cs.match(/^(.*?[A-Za-z].*?)[\s-]*(\d+[A-Za-z]{0,2})$/); if (!m) return cs;
+  const w = m[1].toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(), c = AIRLINES[w] || AIRLINES[w.replace(/ /g, '')];
+  return c ? c + m[2].toUpperCase() : cs;
+}
 const inMach = (gs, alt) => gs / (661.47 * Math.sqrt(Math.max(216.65, 288.15 - 0.0019812 * alt) / 288.15));   // ground speed as Mach (no wind)
-const inInRange = b => { const lo = parseInt(inSet.lo, 10), hi = parseInt(inSet.hi, 10);
-  if (!isFinite(lo) || !isFinite(hi)) return null; return lo <= hi ? b >= lo && b <= hi : b >= lo || b <= hi; };
+// departures (the DEPARTURES tab): airborne ones leaving it, out to IN_DEP_NM, nearest (newest) first; their time is how long
+// since they left at their ground speed, so the same colours say how close behind each other they went
+const IN_DEP_NM = 250;
+// and on sites with a board (livescope), the ones still to go: the board's departures (filed with the FAA, else seen leaving on
+// other days) from 10 min ago to 3 h ahead, less those already in the air above; null on sites without one
+let inBdT = 0;
+// taxiing: moving on the ground within 4 nm of it. In when its route ends here or it was last seen here as an arrival in the air
+// (inLanded), else out
+const inLanded = new Map();                          // id -> when last seen airborne arriving here
+function inTaxi(dep) {
+  if (!S || RP) return [];
+  const id = home[0].toUpperCase(), now = Date.now(), out = [];
+  for (const a of S.aircraft) {
+    const rt = routeOf(a), k = String(a.id);
+    if (!a.ground) { if (flowOf(a) === 'arr' || (rt && String(rt[3]).toUpperCase() === id)) inLanded.set(k, now); continue; }
+    if (a.gs <= 4 || gc(a.lat, a.lon, home[5], home[6]) > 4) continue;
+    const toHere = rt && String(rt[3]).toUpperCase() === id, fromHere = rt && String(rt[0]).toUpperCase() === id;
+    const isIn = (now - (inLanded.get(k) || 0) < 30 * 60000) || (toHere && !fromHere);
+    if (isIn === dep) continue;
+    out.push({ id: k, cs: a.cs, type: a.type, gs: a.gs, apt: dep ? (fromHere ? rt[3] : '') : (toHere ? rt[0] : '') });
+  }
+  for (const [k, t] of inLanded) if (now - t > 30 * 60000) inLanded.delete(k);
+  return out.sort((p, q) => String(p.cs).localeCompare(String(q.cs)));
+}
+function inSched(air, dep) {
+  if (!has('board')) return null;   // air: those already in the air or taxiing, left out
+  if (!BD || BD.id !== home[0] || BD.err) return [];
+  const now = Date.now() / 1000, up = new Set(air.flatMap(r => [String(r.cs).trim().toUpperCase(), inCs(r.cs).toUpperCase()]));
+  const gone = dep ? ['departed', 'en route', 'landed'] : ['landed', 'taxiing in', 'approach', 'inbound'];
+  return bdRows(dep ? 'dep' : 'arr').filter(r => r.t >= now - 600 && r.t <= now + 3 * 3600 && !gone.includes(r.st) &&
+    !up.has(String(r.cs).trim().toUpperCase())).slice(0, 60);
+}
 function inRows() {
-  const id = home[0].toUpperCase(), rows = new Map(), types = new Map();
+  const id = home[0].toUpperCase(), dep = inSet.tab === 'dep', want = dep ? 'dep' : 'arr', end = dep ? 0 : 3, rows = new Map(), types = new Map();
   for (const o of ATC_APS || []) if (o.icao === id) for (const r of o.inbound) types.set(String(r.id), r.type);
   if (S && !RP) for (const a of S.aircraft) {
-    if (a.ground || !(flowOf(a) === 'arr' || (a.route && String(a.route[3]).toUpperCase() === id))) continue;
-    const [la, lo] = pos(a); rows.set(String(a.id), { id: String(a.id), cs: a.cs, type: a.type, lat: la, lon: lo, gs: a.gs, alt: a.alt });
+    if (a.ground || !(flowOf(a) === want || (a.route && String(a.route[end]).toUpperCase() === id))) continue;
+    const [la, lo] = pos(a), rt = routeOf(a);
+    rows.set(String(a.id), { id: String(a.id), cs: a.cs, type: a.type, lat: la, lon: lo, gs: a.gs, alt: a.alt, to: rt && String(rt[0]).toUpperCase() === id ? rt[3] : '' });
   }
+  const live = new Set(S && !RP ? S.aircraft.map(a => String(a.id)) : []);   // the live feed's own (on the ground too): not again from the worldwide one
   if (WORLD && WORLD.ac && !RP) for (const r of WORLD.ac) {
-    const k = String(r[0]); if (r[8] || rows.has(k) || worldFlow(r) !== 'arr') continue;
-    const [la, lo] = inCarry(r); rows.set(k, { id: k, cs: r[7], type: types.get(k) || '', lat: la, lon: lo, gs: r[4], alt: r[5] * 100, far: true });
+    const k = String(r[0]); if (r[8] || live.has(k) || worldFlow(r) !== want) continue;
+    const [la, lo] = inCarry(r); rows.set(k, { id: k, cs: r[7], type: types.get(k) || '', lat: la, lon: lo, gs: r[4], alt: r[5] * 100, far: true, to: r[10] || '' });
   }
-  const max = parseFloat(inSet.max), out = [];
+  const max = parseFloat(inSet.max), lim = isFinite(max) && max > 0 ? max : dep ? IN_DEP_NM : Infinity, out = [];
   for (const r of rows.values()) {
-    r.nm = gc(home[5], home[6], r.lat, r.lon); if (isFinite(max) && max > 0 && r.nm > max) continue;
-    r.from = Math.round(brg(home[5], home[6], r.lat, r.lon)) % 360; r.hl = inInRange(r.from);
+    r.nm = gc(home[5], home[6], r.lat, r.lon); if (r.nm > lim) continue;
+    r.from = Math.round(brg(home[5], home[6], r.lat, r.lon)) % 360;
     r.ete = r.gs > 30 ? r.nm / r.gs * 3600 : null; out.push(r);
   }
   return out.sort((p, q) => (p.ete ?? 1e9) - (q.ete ?? 1e9) || p.nm - q.nm);
@@ -3035,29 +3085,48 @@ function inSeq(rows) {                               // each one's spacing class
 }
 const inEte = s => s == null ? '--' : s >= 3600 ? Math.floor(s / 3600) + 'h' + String(Math.floor(s / 60) % 60).padStart(2, '0') : Math.floor(s / 60) + ':' + String(Math.floor(s) % 60).padStart(2, '0');
 const inAlt = a => a >= 18000 ? 'FL' + Math.round(a / 100) : String(Math.round(a / 100) * 100);
+// on sites with a board (livescope): when it's busiest and the next 12 hours' traffic, over the lists
+let inBdShown;
+function inBoard(p) {
+  if ((!BD || BD.id !== home[0]) && Date.now() - inBdT > 15000 || Date.now() - inBdT > 60000) { inBdT = Date.now(); bdLoad(); }
+  const b = BD && BD.id === home[0] ? BD : null, bx = p.querySelector('.bx');
+  if (bx.dataset.k !== inBuilt || b !== inBdShown) {
+    inBdShown = b; bx.dataset.k = inBuilt;
+    if (!b || b.err || !b.hours) bx.innerHTML = b && b.err ? '' : '<div class="pk dim">Loading…</div>';
+    else { const pk = bdForecast().peak;
+      bx.innerHTML = `<div class="pk"><span>${pk ? `Busiest: <b>${bdZ(pk.h).slice(0, 2)}–${bdZ(pk.h + 3600).slice(0, 2)}Z</b> <span class="dim">· ~${Math.round(pk.v)} flights</span>` : '<span class="dim">Not enough data yet to say when it’s busiest.</span>'}</span><button id="inCh" class="${inSet.chart ? 'on' : ''}" aria-label="Chart" title="${inSet.chart ? 'Hide' : 'Show'} the next 12 hours, hour by hour"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/></g></svg></button></div>` +
+        (inSet.chart ? '' : '<!--') + `<div class="bc"><canvas aria-label="Departures and arrivals each hour, the next 12 hours"></canvas><div class="tip" hidden></div></div>` +
+        `<div class="clg"><span><i style="background:${BD_ARR}"></i>Arrivals</span><span><i style="background:${BD_DEP}"></i>Departures</span>${b.filed ? '' : '<span><i class="ty"></i>Usual</span>'}</div>` + (inSet.chart ? '' : '-->'); }
+  }
+  bdChart();
+}
 function inRender() {
   const p = $('inp'); if (!p || p.hidden) return;
   if (!home) { inPanel(false); return; }
-  if (inBuilt !== home[0]) {                         // the header and controls, built once per airport so the boxes keep focus
-    inBuilt = home[0];
-    p.innerHTML = `<div class="bh"><button class="x" id="inX" aria-label="Close">✕</button><b>${esc(home[0])} inbounds</b> <span class="dim" id="inN"></span><br><span class="dim">${esc(home[2])}</span></div>` +
-      `<div class="ctl" title="FROM: a range of bearings from the airport (e.g. 090 to 270), its arrivals in bold. SPLIT: sequence them apart from the rest (one runway each). WITHIN: leave out those farther than this">` +
-      `FROM <input data-in="lo" inputmode="numeric" placeholder="min" value="${esc(inSet.lo)}">–<input data-in="hi" inputmode="numeric" placeholder="max" value="${esc(inSet.hi)}">°` +
-      `<button id="inSp" class="${inSet.split ? 'on' : ''}">SPLIT</button><span style="flex:1"></span>WITHIN <input data-in="max" inputmode="numeric" placeholder="any" value="${esc(inSet.max)}"> nm</div>` +
-      `<div class="rh"><span>FLIGHT</span><span>TYPE</span><span>FROM</span><span>ALT</span><span>GS</span><span>NM</span><span>ETE</span></div><div class="il"></div>` +
-      `<div class="lg">${IN_SEP.map(([s, , c]) => `<span><i style="background:${c}"></i>${s} s</span>`).join('')}<span>apart</span></div>` +
-      `<div class="note">Time to go at its ground speed, straight in. Faded: past the live feed, from its filed destination.</div>`;
+  const dep = inSet.tab === 'dep';
+  if (inBuilt !== home[0] + inSet.tab) {             // the header and controls, built once per airport and tab so the boxes keep focus
+    inBuilt = home[0] + inSet.tab;
+    p.innerHTML = `<div class="bh"><button class="x" id="inX" aria-label="Close">✕</button>${has('board') ? '<button id="inAll" title="The busiest airports">‹ All airports</button><br>' : ''}<b>${esc(home[0])}</b><br><span class="dim">${esc(home[2])}</span></div><div class="bx"></div>` +
+      `<div class="tb"><button data-itab="arr" class="${dep ? '' : 'on'}">ARRIVALS</button><button data-itab="dep" class="${dep ? 'on' : ''}">DEPARTURES</button></div>` +
+      `<div class="ctl" title="WITHIN: leave out those farther than this${dep ? ` (${IN_DEP_NM} nm when empty)` : ''}"><span style="flex:1"></span>WITHIN <input data-in="max" inputmode="numeric" placeholder="any" value="${esc(inSet.max)}"> nm</div>` +
+      `<div class="rh"><span>FLIGHT</span><span>TYPE</span><span>${dep ? 'TO' : 'FROM'}</span><span>ALT</span><span>GS</span><span>NM</span><span>${dep ? 'DEST' : 'ETE'}</span></div><div class="il"></div>` +
+      `<div class="lg">${IN_SEP.map(([s, , c]) => `<span><i style="background:${c}8c"></i>${s} s</span>`).join('')}<span>apart</span></div>`;
   }
-  $('inSp').classList.toggle('on', !!inSet.split);
+  if (has('board')) inBoard(p);
   const il = p.querySelector('.il'), top = il.scrollTop, rows = inRows();
-  const hasRange = inInRange(0) != null;
-  const groups = inSet.split && hasRange ? [[`FROM ${String(inSet.lo).padStart(3, '0')}–${String(inSet.hi).padStart(3, '0')}°`, rows.filter(r => r.hl)], ['THE REST', rows.filter(r => !r.hl)]] : [['', rows]];
-  const row = r => `<div class="r ${r.sep}${r.hl ? ' hl' : ''}${r.far ? ' far' : ''}${String(sel) === r.id || String(wantSel) === r.id ? ' on' : ''}" data-isel="${esc(r.id)}"` +
-    ` title="${esc(r.cs)}${r.type ? ' ' + esc(r.type) : ''} · ${r.gs} kt, M${inMach(r.gs, r.alt).toFixed(2)} · ${Math.round(r.alt).toLocaleString()} ft${isFinite(r.gap) ? ` · ${Math.round(r.gap)} s from the nearest in sequence` : ''}">` +
-    `<b>${esc(r.cs || '----')}</b><span>${esc((r.type || '').slice(0, 4))}</span><span>${String(r.from).padStart(3, '0')}</span><span>${inAlt(r.alt)}</span><span>${r.gs}</span><span>${r.nm < 100 ? r.nm.toFixed(1) : Math.round(r.nm)}</span><span>${inEte(r.ete)}</span></div>`;
-  il.innerHTML = rows.length ? groups.map(([h, rs]) => (h ? `<div class="gh">${h} · ${rs.length}</div>` : '') + inSeq(rs).map(row).join('')).join('')
-    : `<div class="note">${S || WORLD ? `No arrivals to ${esc(home[0])} found.` : 'Loading…'}</div>`;
-  il.scrollTop = top; $('inN').textContent = rows.length ? `· ${rows.length}` : '';
+  const row = r => `<div class="r ${r.sep}${r.far ? ' far' : ''}${String(sel) === r.id || String(wantSel) === r.id ? ' on' : ''}" data-isel="${esc(r.id)}"` +
+    ` title="${esc(r.cs)}${r.type ? ' ' + esc(r.type) : ''} · ${dep ? 'out' : 'from'} ${String(r.from).padStart(3, '0')}°${dep && r.ete != null ? ` · left ~${inEte(r.ete)} ago` : ''} · ${r.gs} kt, M${inMach(r.gs, r.alt).toFixed(2)} · ${Math.round(r.alt).toLocaleString()} ft${isFinite(r.gap) ? ` · ${Math.round(r.gap)} s from the nearest in sequence` : ''}">` +
+    `<b>${esc(inCs(r.cs))}</b><span>${esc((r.type || '').slice(0, 4))}</span><span><i class="ar" style="font-style:normal;transform:rotate(${r.from}deg)">↑</i></span><span>${inAlt(r.alt)}</span><span>${r.gs}</span><span>${r.nm < 100 ? r.nm.toFixed(1) : Math.round(r.nm)}</span><span>${dep ? esc(r.to || '') : inEte(r.ete)}</span></div>`;
+  const tx = inTaxi(dep), sch = inSched(rows.concat(tx), dep), more = sch || tx.length;
+  const sRow = r => `<div class="s${r.live || r.id ? ' lv' : ''}"${r.live || r.id ? ` data-isel="${esc(r.live || r.id)}"` : ''} title="${esc(r.cs)}${r.sched && r.sched !== r.t ? ' · scheduled ' + bdZ(r.sched) : ''}">`;
+  const taxi = !tx.length ? '' : `<div class="gh">TAXIING ${dep ? 'OUT' : 'IN'} · ${tx.length}</div><div class="sh"><span>FLIGHT</span><span>TYPE</span><span>SPEED</span><span>${dep ? 'DEST' : 'FROM'}</span></div>` +
+    tx.map(r => sRow(r) + `<b>${esc(inCs(r.cs))}</b><span>${esc((r.type || '').slice(0, 4))}</span><span>${r.gs} kt</span><span>${esc(r.apt || '')}</span></div>`).join('');
+  il.innerHTML = (rows.length ? (more ? `<div class="gh">AIRBORNE · ${rows.length}</div>` : '') + inSeq(rows).map(row).join('')
+    : `<div class="note">${S || WORLD ? `No ${dep ? 'departures from' : 'arrivals to'} ${esc(home[0])} in the air.` : 'Loading…'}</div>`) + taxi +
+    (sch == null ? '' : `<div class="gh">SCHEDULED${sch.length ? ' · ' + sch.length : ''}</div>` + (sch.length ? `<div class="sh"><span>FLIGHT</span><span>TIME</span><span>STATUS</span><span>${dep ? 'DEST' : 'FROM'}</span></div>` +
+      sch.map(r => sRow(r) + `<b>${esc(r.cs)}</b><span>${bdZ(r.t)}</span><span class="st-${r.st.replace(/ /g, '')}">${esc(r.st)}</span><span>${esc(r.apt || '')}</span></div>`).join('')
+      : `<div class="note">${BD && BD.id === home[0] ? (BD.err ? esc(BD.err) : BD.filed ? 'None in the next 3 hours.' : 'Not known here: scheduled flights come from FAA filed flight plans.') : 'Loading…'}</div>`));
+  il.scrollTop = top;
 }
 // SITE.idle_min: stop downloading after that long without input (infinitescope: Infinite Flight's API rules), until there is some
 let lastInput = Date.now();
@@ -3572,7 +3641,7 @@ function fhDraw() {                              // the replayed flight's whole 
 // arrivals, and its traffic by the hour for the next 12 h (when it's busiest). The server's /api/live/board gives the hours
 // (movements seen in the world recording, OpenSky; flights filed with the FAA ahead, US) and the rows (FAA TFMS, else seen); the
 // aircraft on the scope add what they're doing now (inbound and its ETA, taxiing).
-let BD = null, bdTab = 'dep', bdHover = null, bdScrolled = '', bdIn = false, BDL = null;   // bdIn: in one airport's board, else the list
+let BD = null, bdHover = null, BDL = null;   // BD: the picked airport's board (the BOARD panel's chart and schedules); BDL: the busiest airports
 const BD_ARR = '#3987e5', BD_DEP = '#d95926';
 const bdOpen = () => !$('bdp').hidden;
 function bdPanel(on) {                   // the board in the side panel, in the airport card's place (phones: the drawer opens for it)
@@ -3585,18 +3654,18 @@ const bdZ = t => { const d = new Date(t * 1000); return String(d.getUTCHours()).
 function bdInit() {
   const b = $('bdBtn');
   b.hidden = false;
-  b.onclick = () => { bdPanel(!bdOpen()); if (bdOpen()) { bdIn = false; bdList(); } };
-  setInterval(() => { if (bdOpen()) bdIn ? bdLoad() : bdList(); }, 60000);
+  b.onclick = () => { bdPanel(!bdOpen()); if (bdOpen()) bdList(); };
+  setInterval(() => { if (bdOpen()) bdList(); }, 60000);
   setInterval(() => { if (bdOpen() && !$('bdp').matches(':hover')) bdRender(); }, 5000);
 }
 function bdShow() {                      // a new airport picked: its board, if one is open
   if (!has('board') || !bdOpen()) return;
-  if (bdIn && home && (!BD || BD.id !== home[0])) { bdScrolled = ''; bdLoad(); } else bdRender();
+  bdRender();
 }
-function bdInto(a, fly) {                // from the list (fly: the scope goes there too) or the airport card: pick the airport and open its board
-  bdIn = true; bdScrolled = ''; bdPanel(true);
+function bdInto(a, fly) {                // from the list (fly: the scope goes there too): pick the airport and open its board, the BOARD panel
   if (!home || home[0] !== a[0]) setHome(a, fly);
-  else { if (fly) { view.lat = a[5]; view.lon = a[6]; view.half = 40; viewChanged(true); } bdLoad(); }
+  else if (fly) { view.lat = a[5]; view.lon = a[6]; view.half = 40; viewChanged(true); }
+  inPanel(true);
 }
 async function bdList() {                // the main board: the picked airport, then the 50 busiest big airports over the next 12 h
   if (!BDL) BDL = { aps: [], by: new Map() };
@@ -3634,10 +3703,10 @@ function bdListRender(p) {
 async function bdLoad() {
   if (!home) return;
   const id = home[0];
-  if (BD && BD.id !== id) { BD = null; bdRender(); }
+  if (BD && BD.id !== id) { BD = null; inRender(); }
   try { const j = await (await fetch('/api/live/board?id=' + encodeURIComponent(id))).json(); if (home && home[0] === id) { BD = j.ok ? j : { id, err: j.error || 'no board' }; } }
   catch (e) { if (!BD) BD = { id, err: 'server unreachable' }; }
-  bdRender();
+  inRender();
 }
 function bdRows(k) {                     // the server's rows for one side, with the aircraft on the scope merged in
   const now = Date.now() / 1000, rows = (BD[k] || []).map(r => ({ ...r })), by = new Map(rows.map(r => [r.cs.trim().toUpperCase(), r]));
@@ -3659,40 +3728,9 @@ function bdRows(k) {                     // the server's rows for one side, with
   }
   return rows.sort((p, q) => p.t - q.t);
 }
-function bdRender() {
+function bdRender() {                    // the busiest airports; one picked opens its board (the BOARD panel)
   const p = $('bdp'); if (p.hidden) return;
-  if (!bdIn || !home) { bdIn = false; if (!BDL) return bdList(); return bdListRender(p); }
-  const sc = p.querySelector('.bl'), top = sc ? sc.scrollTop : 0;
-  const head = `<div class="bh"><button class="x" id="bdX">✕</button><button id="bdBack" title="Back to the busiest airports">‹ All airports</button><br><b>${esc(home[0])}</b> <span class="dim">${esc(home[2])}</span></div>`;
-  const wire = () => { $('bdX').onclick = () => bdPanel(false); $('bdBack').onclick = () => { bdIn = false; bdList(); }; };
-  if (!BD || BD.id !== home[0]) { p.innerHTML = head + '<div class="note">Loading…</div>'; wire(); return; }
-  if (BD.err) { p.innerHTML = head + `<div class="note">${esc(BD.err)}</div>`; wire(); return; }
-  const now = Date.now() / 1000, rows = bdRows(bdTab), arrive = bdTab === 'arr';
-  const fc = bdForecast(), pk = fc.peak;
-  const busy = pk ? `Busiest: <b>${bdZ(pk.h).slice(0, 2)}–${bdZ(pk.h + 3600).slice(0, 2)}Z</b> <span class="dim">· ~${Math.round(pk.v)} flights</span>`
-    : '<span class="dim">Not enough data yet to say when it’s busiest.</span>';
-  const st = r => {
-    const word = { approach:'approach', 'at the gate':'at gate' }[r.st] || r.st;
-    const mins = r.t > now && (r.st === 'approach' || r.st === 'inbound') ? ` ${Math.max(1, Math.round((r.t - now) / 60))}m` : '';
-    return `<span class="s-${r.st.replace(/ /g, '')}">${esc(word)}${mins}</span>`;
-  };
-  let nowAt = rows.findIndex(r => r.t >= now - 300); if (nowAt < 0) nowAt = rows.length;
-  const list = rows.length ? rows.map((r, i) => (i === nowAt ? '<div class="now">now</div>' : '') +
-      `<div class="r${r.t < now - 300 ? ' past' : ''}${r.live ? ' lv' : ''}"${r.live ? ` data-bsel="${esc(r.live)}"` : ''}>` +
-      `<span>${bdZ(r.t)}</span><b>${esc(r.cs || (r.hex || '').toUpperCase())}</b><span>${esc(r.apt || '')}</span><span>${st(r)}</span></div>`).join('') + (nowAt === rows.length ? '<div class="now">now</div>' : '')
-    : `<div class="note">No ${arrive ? 'arrivals' : 'departures'} known.</div>`;
-  p.innerHTML = head + `<div class="pk">${busy}</div>` +
-    `<div class="bc"><canvas aria-label="Departures and arrivals each hour, the next 12 hours"></canvas><div class="tip" hidden></div></div>` +
-    `<div class="lg"><span><i style="background:${BD_ARR}"></i>Arrivals</span><span><i style="background:${BD_DEP}"></i>Departures</span>${BD.filed ? '' : '<span><i class="ty"></i>Usual</span>'}</div>` +
-    `<div class="tb"><button data-bt="dep" class="${arrive ? '' : 'on'}">DEPARTURES</button><button data-bt="arr" class="${arrive ? 'on' : ''}">ARRIVALS</button></div>` +
-    `<div class="rh"><span>TIME</span><span>FLIGHT</span><span>${arrive ? 'FROM' : 'TO'}</span><span>STATUS</span></div><div class="bl">${list}</div>` +
-    `<div class="note">${BD.filed ? 'FAA filed flight plans' : `Usual traffic: the same hours over the last 2 days, as seen by OpenSky${BD.seen_h < 24 ? ` (${BD.seen_h} h counted so far)` : ''}`}</div>`;
-  wire();
-  p.querySelectorAll('[data-bt]').forEach(b => b.onclick = () => { bdTab = b.dataset.bt; bdScrolled = ''; bdRender(); });
-  p.querySelectorAll('[data-bsel]').forEach(el => el.onclick = () => select(el.dataset.bsel));
-  const bl = p.querySelector('.bl'), key = home[0] + bdTab;
-  if (bdScrolled !== key) { const n = bl.querySelector('.now'); bl.scrollTop = n ? Math.max(0, n.offsetTop - bl.offsetTop - 40) : 0; bdScrolled = key; } else bl.scrollTop = top;
-  bdChart();
+  if (!BDL) return bdList(); bdListRender(p);
 }
 function bdForecast() {                  // each hour's bars, and the busiest hour ahead
   const hs = BD.hours.map((x, i) => [x, i]).filter(([x]) => x.h >= BD.now_h).map(([x, i]) => {
@@ -3706,7 +3744,8 @@ function bdForecast() {                  // each hour's bars, and the busiest ho
   return { hs, peak };
 }
 function bdChart() {
-  const box = $('bdp').querySelector('.bc'), cv2 = box.querySelector('canvas'), r = cv2.getBoundingClientRect(), d = devicePixelRatio || 1;
+  const box = $('inp').querySelector('.bc'); if (!box || !BD || !BD.hours) return;
+  const cv2 = box.querySelector('canvas'), r = cv2.getBoundingClientRect(), d = devicePixelRatio || 1;
   if (!r.width) return;
   cv2.width = Math.round(r.width * d); cv2.height = Math.round(r.height * d);
   const c = cv2.getContext('2d'), W = r.width, H = r.height, { hs } = bdForecast(), n = hs.length;
@@ -3717,7 +3756,7 @@ function bdChart() {
   const y = v => H - B0 - v / max * (H - B0 - T0), X = i => L0 + i * cw + cw / 2;
   c.font = '10px ui-monospace, Menlo, Consolas, monospace'; c.textBaseline = 'middle'; c.textAlign = 'right'; c.lineWidth = 1;
   for (const v of [0, max / 2, max]) { const yy = Math.round(y(v)) + .5; c.strokeStyle = 'rgba(255,255,255,.08)'; c.beginPath(); c.moveTo(L0, yy); c.lineTo(W - R0, yy); c.stroke(); c.fillStyle = '#98989f'; c.fillText(String(Math.round(v)), L0 - 5, yy); }
-  const bg = getComputedStyle($('bdp')).backgroundColor;
+  const bg = getComputedStyle($('inp')).backgroundColor;
   const seg = (x0, v0, v1, col, alpha, roundTop) => {       // one stacked segment, 2px surface gap above the one below
     if (v1 <= v0) return; const yt = y(v1), yb = y(v0) - (v0 > 0 ? 2 : 0); if (yb - yt < .5) return;
     c.globalAlpha = alpha; c.fillStyle = col; c.beginPath();
@@ -3746,11 +3785,11 @@ function bdChart() {
   tip.hidden = false; const tw = tip.offsetWidth, xc = X(bdHover); tip.style.left = Math.max(2, Math.min(W - tw - 2, xc + 12 > W - tw - 2 ? xc - tw - 12 : xc + 12)) + 'px';
 }
 {
-  const p = $('bdp');
+  const p = $('inp');
   const at = e => { const box = p.querySelector('.bc'); if (!box || !BD || !BD.hours) return null; const n = BD.hours.filter(x => x.h >= BD.now_h).length, r = box.getBoundingClientRect(), cw = (r.width - 34) / n, i = Math.floor((e.clientX - r.left - 28) / cw); return i >= 0 && i < n ? i : null; };
   p.addEventListener('pointermove', e => { const i = e.target.closest('.bc') ? at(e) : null; if (i !== bdHover) { bdHover = i; if (BD && BD.hours) bdChart(); } });
   p.addEventListener('pointerleave', () => { if (bdHover != null) { bdHover = null; if (BD && BD.hours) bdChart(); } });
-  addEventListener('resize', () => { if (bdOpen() && BD && BD.hours) bdChart(); });
+  addEventListener('resize', () => { if (inOpen() && BD && BD.hours) bdChart(); });
 }
 
 // on phones, and when the header has no room for them all, the altitude filter, BOARD and the replays button move into its ⋯ menu;
@@ -3806,7 +3845,7 @@ function bdChart() {
   if (has('servers')) { renderServers(); loadServers(); }
   if (has('atc')) atcInit();
   if (has('board')) bdInit();
-  if (inOk()) inInit();
+  if (inOk()) { inInit(); loadAirlines(); }
   const tlq = new URLSearchParams(location.search).get('tl');
   const fhq = new URLSearchParams(location.search).get('fh');
   if (has('history') && fhq && !tlq) fhOpen(fhq, +new URLSearchParams(location.search).get('t') || 0, !m && !h);
