@@ -123,7 +123,8 @@
   .flt button { color:#555; font-size:11px; padding:4px 6px; }
   .flt button:hover, .flt button.on { color:#bbb; background:none; }
   .flt.off button:not([data-h]):not([data-t]) { color:#2e2e2e; pointer-events:none; }
-  .flt button[data-h], .flt button[data-t] { margin-left:6px; }
+  .flt button[data-h], .flt button[data-t], .flt button[data-i] { margin-left:6px; }
+  .flt button[data-i].na { color:#2e2e2e; pointer-events:none; }
   .flt button[data-h].na { color:#2e2e2e; pointer-events:none; }
   .views [data-layers] { display:flex; align-items:center; } .views [data-layers] svg { width:14px; height:14px; }
   .layers { position:absolute; left:8px; bottom:38px; z-index:3; background:var(--bg); border:1px solid var(--line); border-radius:10px;
@@ -372,7 +373,7 @@
   <div id="tlbar" hidden></div>
   <div id="idle">Paused after a while without input.<br>Tap anywhere to resume.</div>
   <div class="flt" id="flt" title="Pick an airport, then show only its arrivals and/or departures. OTHERS: what the aircraft it leaves out look like">
-    <button data-f="all">ALL</button><button data-f="arr">ARR</button><button data-f="dep">DEP</button><button data-f="both">ARR+DEP</button><button data-h title="The aircraft left out by ARR / DEP (click to change): grey with a dim data tag, grey with a short tag (altitude and wake category), grey dots without tags, or hidden">OTHERS TAGS</button><button data-t id="fltTags" hidden title="Data tags while zoomed out past 60 nm: on or off (the layers' &quot;Zoomed out past 60 nm&quot;)">TAGS</button>
+    <button data-f="all">ALL</button><button data-f="arr">ARR</button><button data-f="dep">DEP</button><button data-f="both">ARR+DEP</button><button data-h title="The aircraft left out by ARR / DEP (click to change): grey with a dim data tag, grey with a short tag (altitude and wake category), grey dots without tags, or hidden">OTHERS TAGS</button><button data-t id="fltTags" hidden title="Data tags while zoomed out past 60 nm: on or off (the layers' &quot;Zoomed out past 60 nm&quot;)">TAGS</button><button data-i id="fltIn" hidden title="The picked airport's inbounds: its arrivals in order of time to go, coloured by the spacing between them">INBOUNDS</button>
   </div>
 </div>
 <div id="side">
@@ -2783,7 +2784,9 @@ function renderFlt() {
   box.classList.toggle('all', flt === 'all');
   const h = box.querySelector('[data-h]'); h.textContent = OTH_TXT[oth];
   h.classList.toggle('na', !fltOn());
+  const ib = $('fltIn'); ib.hidden = !inOk(); ib.classList.toggle('na', !home); ib.classList.toggle('on', inOpen());
 }
+$('fltIn').onclick = () => inPanel(!inOpen());
 document.querySelector('#flt [data-h]').onclick = () => {
   oth = OTH[(OTH.indexOf(oth) + 1) % OTH.length]; localStorage.setItem(KEY + '.oth', oth); renderFlt(); worldGen++;
 };
@@ -2979,7 +2982,7 @@ function inPanel(on) {
   $('inp').hidden = !on; document.body.classList.toggle('inOpen', on);
   if (on && small.matches) document.body.classList.add('listOpen');
   if (on) { inBuilt = ''; worldFetchT = 0; loadWorld(); }
-  inRender(); updateSide(); resize();
+  inRender(); updateSide(); resize(); renderFlt();
 }
 function inInit() {
   setInterval(() => { if (inOpen() && Date.now() > inHeld) inRender(); }, 1000);
