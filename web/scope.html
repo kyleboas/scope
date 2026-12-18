@@ -265,20 +265,21 @@
   #bdp .lb.hd button { position:relative; overflow:visible; white-space:nowrap; padding:2px 0; font-size:10px; letter-spacing:.06em; text-align:right; color:var(--dim); } #bdp .lb.hd button:hover { background:none; color:var(--fg); } #bdp .lb.hd button.on { color:var(--fg); } #bdp .lb.hd button.on::after { content:attr(data-dir); position:absolute; left:100%; margin-left:1px; }
   #bdp .note { padding:6px 10px 0; font-size:11px; color:var(--dim); white-space:normal; }
   /* the picked airport's inbounds (feature 'atc' or 'inbounds'): its arrivals in order of time to go, coloured by how close each is to the next */
-  #inp { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; padding:9px 0 6px; background:var(--card); font:12px/1.45 var(--mono); color:var(--fg2); }
+  #inp { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; padding:9px 0 6px; background:var(--card); font:13px/1.5 var(--sans); color:var(--fg2); font-variant-numeric:tabular-nums; }
   body.inOpen #card { display:none !important; }
   @media (min-width: 821px) and (min-height: 501px) {
     body.inOpen, body.inOpen.noApt.noCard, body.inOpen.sideShut:not(.listOpen) { grid-template-columns:1fr 330px; } body.inOpen #side, body.inOpen.sideShut:not(.listOpen) #side { display:flex; }
   }
-  #inp[hidden] { display:none; } #inp .dim { color:var(--dim); } #inp .bh { padding:0 6px 4px 10px; } #inp .bh b { color:var(--fg); font-size:13px; } #inp .x { float:right; padding:0 4px; }
+  #inp[hidden] { display:none; } #inp .dim { color:var(--dim); } #inp .bh { padding:0 6px 4px 10px; } #inp .bh b { color:var(--fg); font:600 14px var(--sans); } #inp .x { float:right; padding:0 4px; }
   #inp .ctl { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; padding:4px 10px 6px; border-bottom:1px solid var(--line); color:var(--dim); font-size:11px; }
-  #inp .ctl input { width:3.6ch; background:none; color:var(--fg); border:0; border-bottom:1px solid var(--line); font:12px var(--mono); padding:1px 0; text-align:center; outline:none; }
+  #inp .ctl input { width:3.6ch; background:none; color:var(--fg); border:0; border-bottom:1px solid var(--line); font:13px var(--sans); padding:1px 0; text-align:center; outline:none; }
   #inp .ctl input:focus { border-color:var(--fg2); } #inp .ctl button { padding:2px 6px; font-size:11px; } #inp .ctl button.on { color:var(--fg); background:var(--alt); }
-  #inp .rh, #inp .r { display:grid; grid-template-columns:minmax(0, 1fr) 4ch 3ch 5ch 3ch 4ch 5ch; gap:0 5px; padding:2px 10px; white-space:nowrap; }
+  #inp .rh, #inp .r { display:grid; grid-template-columns:minmax(0, 1fr) 4.5ch 2.2ch 5.5ch 3.5ch 4.5ch 5ch; gap:0 6px; padding:2px 10px; white-space:nowrap; }
   #inp .rh { color:var(--dim); padding-top:5px; } #inp .rh > * { font-size:10px; letter-spacing:.06em; } #inp .r > :nth-child(n+3), #inp .rh > :nth-child(n+3) { text-align:right; font-variant-numeric:tabular-nums; }
   #inp .il { flex:1 1 auto; min-height:80px; overflow:auto; overscroll-behavior:contain; }
-  #inp .r { cursor:pointer; } #inp .r:hover { background:var(--alt); } #inp .r b { color:var(--fg); font-weight:normal; overflow:hidden; text-overflow:ellipsis; }
-  #inp .r.hl b, #inp .r.hl > :nth-child(3) { font-weight:700; } #inp .r.on { box-shadow:inset 0 0 0 1px var(--fg2); } #inp .r.far > :nth-child(n+2) { color:var(--dim); }
+  #inp .r { cursor:pointer; } #inp .r:hover { background:var(--alt); } #inp .r b { color:var(--fg); font-weight:500; overflow:hidden; text-overflow:ellipsis; }
+  #inp .r.hl b { font-weight:700; } #inp .r.hl .ar { color:var(--fg); }
+  #inp .r > :nth-child(3), #inp .rh > :nth-child(3) { text-align:center; } #inp .ar { display:inline-block; font-weight:600; line-height:1; } #inp .r.on { box-shadow:inset 0 0 0 1px var(--fg2); } #inp .r.far > :nth-child(n+2) { color:var(--dim); }
   #inp .r.s10 { background:#fffa9f26; } #inp .r.s30 { background:#80daeb21; } #inp .r.s60 { background:#daceca1a; } #inp .r.s120 { background:#8e8e9314; }
   #inp .gh { margin:6px 10px 2px; padding-top:3px; border-top:1px solid #636366; font-size:10px; letter-spacing:.06em; color:var(--dim); }
   #inp .lg { display:flex; flex-wrap:wrap; gap:2px 10px; padding:5px 10px 0; border-top:1px solid var(--line); font-size:11px; color:var(--dim); } #inp .lg span { display:inline-flex; align-items:center; gap:4px; }
@@ -2980,7 +2981,7 @@ function inPanel(on) {
   if (on && bdOpen()) bdPanel(false);
   $('inp').hidden = !on; document.body.classList.toggle('inOpen', on);
   if (on && small.matches) document.body.classList.add('listOpen');
-  if (on) { inBuilt = ''; worldFetchT = 0; loadWorld(); }
+  if (on) { inBuilt = ''; worldFetchT = 0; loadWorld(); if (!airlinesAsked) { airlinesAsked = true; geo('airlines').then(j => { AIRLINES = j; inRender(); }).catch(() => { airlinesAsked = false; }); } }
   inRender(); updateSide(); resize(); renderFlt();
 }
 function inInit() {
@@ -3002,6 +3003,15 @@ function inSave(typing) { try { localStorage.setItem(KEY + '-inb', JSON.stringif
 function inCarry(r) {                                // a worldwide row's position now: carried on along its track at its ground speed
   const [, la, lo, trk, gs, , ts] = r, dt = Math.min(1200, Math.max(0, Date.now() / 1000 - ts));
   return gs > 30 ? dest(la, lo, trk, gs / 3600 * dt) : [la, lo];
+}
+// Infinite Flight's callsigns are spoken ones ("Speedbird 287 Heavy"): written as on a real scope, the ICAO code and the number
+// (BAW287), by the radio callsign or the airline's name (web/geo/airlines.json, from OpenFlights); one not known stays as it is
+let AIRLINES = null, airlinesAsked = false;
+function inCs(cs) {
+  cs = String(cs || '').trim().replace(/\s+(heavy|super)$/i, ''); if (!cs) return '----';
+  const m = AIRLINES && cs.match(/^(.*?[A-Za-z].*?)[\s-]*(\d+[A-Za-z]{0,2})$/); if (!m) return cs;
+  const w = m[1].toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(), c = AIRLINES[w] || AIRLINES[w.replace(/ /g, '')];
+  return c ? c + m[2].toUpperCase() : cs;
 }
 const inMach = (gs, alt) => gs / (661.47 * Math.sqrt(Math.max(216.65, 288.15 - 0.0019812 * alt) / 288.15));   // ground speed as Mach (no wind)
 const inInRange = b => { const lo = parseInt(inSet.lo, 10), hi = parseInt(inSet.hi, 10);
@@ -3052,8 +3062,8 @@ function inRender() {
   const hasRange = inInRange(0) != null;
   const groups = inSet.split && hasRange ? [[`FROM ${String(inSet.lo).padStart(3, '0')}–${String(inSet.hi).padStart(3, '0')}°`, rows.filter(r => r.hl)], ['THE REST', rows.filter(r => !r.hl)]] : [['', rows]];
   const row = r => `<div class="r ${r.sep}${r.hl ? ' hl' : ''}${r.far ? ' far' : ''}${String(sel) === r.id || String(wantSel) === r.id ? ' on' : ''}" data-isel="${esc(r.id)}"` +
-    ` title="${esc(r.cs)}${r.type ? ' ' + esc(r.type) : ''} · ${r.gs} kt, M${inMach(r.gs, r.alt).toFixed(2)} · ${Math.round(r.alt).toLocaleString()} ft${isFinite(r.gap) ? ` · ${Math.round(r.gap)} s from the nearest in sequence` : ''}">` +
-    `<b>${esc(String(r.cs || '----').replace(/\s+(heavy|super)$/i, ''))}</b><span>${esc((r.type || '').slice(0, 4))}</span><span>${String(r.from).padStart(3, '0')}</span><span>${inAlt(r.alt)}</span><span>${r.gs}</span><span>${r.nm < 100 ? r.nm.toFixed(1) : Math.round(r.nm)}</span><span>${inEte(r.ete)}</span></div>`;
+    ` title="${esc(r.cs)}${r.type ? ' ' + esc(r.type) : ''} · from ${String(r.from).padStart(3, '0')}° · ${r.gs} kt, M${inMach(r.gs, r.alt).toFixed(2)} · ${Math.round(r.alt).toLocaleString()} ft${isFinite(r.gap) ? ` · ${Math.round(r.gap)} s from the nearest in sequence` : ''}">` +
+    `<b>${esc(inCs(r.cs))}</b><span>${esc((r.type || '').slice(0, 4))}</span><span><i class="ar" style="font-style:normal;transform:rotate(${r.from}deg)">↑</i></span><span>${inAlt(r.alt)}</span><span>${r.gs}</span><span>${r.nm < 100 ? r.nm.toFixed(1) : Math.round(r.nm)}</span><span>${inEte(r.ete)}</span></div>`;
   il.innerHTML = rows.length ? groups.map(([h, rs]) => (h ? `<div class="gh">${h} · ${rs.length}</div>` : '') + inSeq(rs).map(row).join('')).join('')
     : `<div class="note">${S || WORLD ? `No arrivals to ${esc(home[0])} found.` : 'Loading…'}</div>`;
   il.scrollTop = top; $('inN').textContent = rows.length ? `· ${rows.length}` : '';

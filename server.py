@@ -231,7 +231,7 @@ def init(site, providers):
     files = {}
     # map files, as JSON at their old paths (the iOS app reads major.json) and packed at versioned paths for the page,
     # which the browser and Cloudflare (it caches .bin) keep for good: a returning visitor downloads none of them
-    geo = {f: open(os.path.join(HERE, "web", "geo", f + ".json"), "rb").read() for f in ("lines", "ksfo", "centers", "airspace")}
+    geo = {f: open(os.path.join(HERE, "web", "geo", f + ".json"), "rb").read() for f in ("lines", "ksfo", "centers", "airspace", "airlines")}
     geo["major"] = json.dumps(AIRPORTS.major, separators=(",", ":")).encode()
     for f, body in geo.items():
         files["/live/%s.json" % f] = (body, "application/json")
