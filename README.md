@@ -77,11 +77,11 @@ directory on `sys.path`, so `site.py` can `import` the site's other modules and 
     for the status line; `hex_link`, `[url with {hex}, label with {HEX}]`; `world_link`, `[url, name]`;
     `no_history` (no trails); `hist_s` (seconds of trail the page keeps, default 32); `stale_s` (how long to dead-reckon a report, default 20); `report_jitter` (reports carry the whole list's time, not each position's: carry each on from the time its distance flown implies, and skip repeated positions); `smooth_trails` (trail dots at even 4 s spacing that follow the aircraft); `idle_min` (stop
     polling while hidden or after that many minutes without input); `poll_ms`, `world_ms` (page refresh,
-    defaults 2000 and 30000); `start` (hash to open on, e.g. `KSFO/52`; unset or `None` = the globe);
+    defaults 2000 and 30000) (the page opens on the airport picked last, kept in a cookie, else on the whole globe);
     `metar_label`; `audio`, ICAO → `[[label, stream URL], ...]`, live audio buttons in the airport card
     (MP3 streams are fed through Media Source Extensions when the server sends CORS headers, so they start
     in a second or two instead of 10–15 s; anything else plays in a plain `<audio>`); `tl_home` (set the home
-    airport from `start` even when the page opens on a recording, `?tl=`); `tl_bar: "strip"` (the timelapse
+    airport picked last even when the page opens on a recording, `?tl=`); `tl_bar: "strip"` (the timelapse
     controls as a strip along the bottom, with no slider: « 10s / 10s » buttons and ← → instead);
     `airports` (a list of ICAOs: only these can be clicked or searched)
 - `providers()` (or `providers(airports=None)` to get the shared `core.Airports`), which returns a dict:

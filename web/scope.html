@@ -156,6 +156,21 @@
   #idle { position:absolute; inset:0; z-index:4; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.55);
           font:13px var(--mono); color:var(--fg2); cursor:pointer; text-align:center; padding:20px; }
   body.idle #idle { display:flex; }
+  /* the cookie notice (bottom, until OK or No thanks) and the cookie policy (a dialog over everything) */
+  #ckb { position:fixed; z-index:30; left:50%; transform:translateX(-50%); bottom:max(10px, env(safe-area-inset-bottom)); width:min(560px, calc(100vw - 16px));
+         display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:10px 12px; background:rgba(28,28,30,.98); border:1px solid var(--line); border-radius:8px;
+         box-shadow:0 8px 24px #0008; font:13px/1.45 var(--sans); color:var(--fg2); -webkit-user-select:text; user-select:text; }
+  #ckb[hidden], #ckp[hidden] { display:none; }
+  #ckb p { margin:0; flex:1 1 260px; } #ckb a, #ckp a { color:#7aa2ff; cursor:pointer; }
+  #ckb span, #ckp .ckbtns { display:flex; gap:6px; margin-left:auto; }
+  #ckb button, #ckp button { padding:5px 12px; font:12px var(--sans); color:var(--fg); background:var(--soft); border:1px solid var(--line); border-radius:5px; cursor:pointer; }
+  #ckb button.ok, #ckp button.ok { background:var(--fg); color:var(--bg); border-color:var(--fg); }
+  #ckp { position:fixed; inset:0; z-index:31; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,.6); }
+  #ckp > div { width:min(520px, calc(100vw - 16px)); max-height:calc(100dvh - 32px); overflow:auto; padding:16px 18px; background:var(--card); border:1px solid var(--line); border-radius:8px;
+               font:13px/1.55 var(--sans); color:var(--fg2); -webkit-user-select:text; user-select:text; }
+  #ckp h2 { margin:0 0 8px; font:600 16px var(--sans); color:var(--fg); } #ckp h3 { margin:14px 0 4px; font:600 13px var(--sans); color:var(--fg); }
+  #ckp p, #ckp ul { margin:0 0 8px; } #ckp ul { padding-left:18px; } #ckp code { font:12px var(--mono); color:var(--fg); }
+  #ckp .ckst { color:var(--dim); } #ckp .ckbtns { margin-top:12px; }
   #card .au { margin:5px 0; } #card .au button { margin:1px 4px 1px 0; padding:1px 6px; font-size:11px; }
   #card .au button.on, #radioBtn { color:#30d158; } #lwBtn { color:#7aa2ff; } #card .au button.err { color:var(--bad); }
   #card .atc { display:grid; grid-template-columns:max-content 1fr max-content; gap:0 10px; margin:5px 0; color:var(--dim); }
@@ -377,6 +392,9 @@
     <button data-f="all">ALL</button><button data-f="arr">ARR</button><button data-f="dep">DEP</button><button data-f="both">ARR+DEP</button><button data-h title="The aircraft left out by ARR / DEP (click to change): grey with a dim data tag, grey with a short tag (altitude and wake category), grey dots without tags, or hidden">OTHERS TAGS</button><button data-t id="fltTags" hidden title="Data tags while zoomed out past 60 nm: on or off (the layers' &quot;Zoomed out past 60 nm&quot;)">TAGS</button><button data-i id="fltIn" hidden title="The picked airport's inbounds and departures, in order, coloured by the spacing between them">BOARD</button>
   </div>
 </div>
+<div id="ckb" role="region" aria-label="Cookie notice" hidden><p>This site keeps one cookie: the last airport you picked, so it opens there next time. <a data-ckp>Cookie policy</a></p>
+  <span><button data-ck="no">No thanks</button><button data-ck="ok" class="ok">OK</button></span></div>
+<div id="ckp" role="dialog" aria-modal="true" aria-labelledby="ckpH" hidden><div></div></div>
 <div id="side">
   <div id="bdp" hidden></div>
   <div id="inp" hidden></div>
@@ -391,7 +409,7 @@
 const has = f => SITE.features.includes(f);
 const KEY = SITE.name;                 // localStorage prefix
 // optional site settings: no_history (no trails), hist_s (seconds of trail to keep, default 32), stale_s (dead reckoning limit), idle_min (stop polling after that
-// long without input), poll_ms, world_ms, start (hash to open on; null = the globe), metar_label,
+// long without input), poll_ms, world_ms, metar_label,
 // network (one network's name, no server picker), ctr_nm (Centers listed in an airport card, default within 400 nm),
 // coast_s (coast tracks, below)
 const STALE_S = SITE.stale_s || 20, POLL_MS = SITE.poll_ms || 2000, WORLD_MS = SITE.world_ms || 30000;
@@ -455,7 +473,7 @@ const SOURCES_HTML = '<div class="lsrc">Sources: ' + [['https://www.openstreetma
   ...(BASEMAPS_ON ? [['https://operations.osmfoundation.org/policies/tiles/', 'OSM tiles']] : []), ['https://aviationweather.gov', 'NOAA/NWS'], ['https://www.faa.gov', 'FAA'],
   ['https://ourairports.com/data/', 'OurAirports'], ['https://www.naturalearthdata.com', 'Natural Earth'],
   ...Object.entries(SITE.src_links || {}).map(([t, u]) => [u, t]), ['https://github.com/kyleboas/scope/blob/main/NOTICE.md', 'all sources']]
-  .map(([u, t]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join(' · ') + '. Not for navigation.</div>';
+  .map(([u, t]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join(' · ') + '. Not for navigation. <a href="#" data-ckp>Cookie policy</a></div>';
 // map layers, as on atcscope (the stack button, bottom left; remembered). Layers icon: Tabler Icons (MIT)
 // grouped under small headings; a third field names the layer an item hangs off (indented, dimmed while that's off)
 const LAYERS = [['#', 'Procedures'], ['sid', 'SIDs'], ['star', 'STARs'], ['approach', 'Approaches'], ['allproc', 'Include other procedures'], ['nearby', 'Include nearby airports'],
@@ -489,8 +507,8 @@ const ICO = { layers:'<path d="M12 4L4 8l8 4l8-4zm-8 8l8 4l8-4M4 16l8 4l8-4"/>',
               big:'<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm11-2v16"/>', even:'<path d="M3 4a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zm9-1v18"/>' };
 const ico = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">${ICO[n]}</g></svg>`;
 const LAYOUTS = ['one', 'big', 'even'];
-function setLayout(m) {
-  $('tiles').className = m; try { localStorage.setItem(KEY + '-tiles', m); } catch (e) {}
+function setLayout(m, keep = true) {   // keep: remember it for next time
+  $('tiles').className = m; if (keep) try { localStorage.setItem(KEY + '-tiles', m); } catch (e) {}
   const b = document.querySelector('[data-layout]'); b.innerHTML = ico(m); b.title = 'Scope layout: one / big + small / even split (click to change)';
   requestAnimationFrame(resize);
 }
@@ -2259,7 +2277,7 @@ function select(id) {
 }
 let homeInfo = null;
 function setHome(a, fly, half) {
-  home = a; homeCardShut = false; select(null); procSel = null; flowMem.clear();
+  home = a; ckSave(a[0]); homeCardShut = false; select(null); procSel = null; flowMem.clear();
   if (S) updateFlow(); renderFlt();
   if (!procs.has(a[0])) loadProcs(a[5], a[6], 30, a[0]);
   fetch('/api/live/airport?id=' + encodeURIComponent(a[0])).then(r => r.json()).then(j => { homeInfo = j; mapKey = ''; renderCard(); }).catch(() => {});
@@ -2605,6 +2623,45 @@ function rowInUse(u, r) {
   const side = r[0] === 'sid' ? u.dep : r[0] === 'star' ? u.arrSet : null;
   return !side || !side.size || rwOk(r[2], side);
 }
+// ------------------------------------------------------------------ cookie: the last airport picked
+// One first-party cookie, KEY-apt: the picked airport's ident, so the bare URL opens there next time (a hash still wins).
+// The notice at the bottom stays until OK or No thanks; No thanks deletes it and stops setting it (the choice is kept in
+// localStorage, KEY-cookies). The policy is the dialog below, opened from the notice or the layers menu's foot.
+const CK = KEY + '-apt', CK_AGE = 365 * 86400;
+const ckChoice = () => { try { return localStorage.getItem(KEY + '-cookies'); } catch (e) { return null; } };
+const ckGet = () => { const m = document.cookie.match(new RegExp('(?:^|; )' + CK.replace(/[^\w-]/g, '\\$&') + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : null; };
+const ckWrite = (v, age) => { document.cookie = `${CK}=${encodeURIComponent(v)}; path=/; max-age=${age}; SameSite=Lax` + (location.protocol === 'https:' ? '; Secure' : ''); };
+function ckSave(id) { if (ckChoice() !== 'no') ckWrite(id, CK_AGE); }
+function ckSet(c) {
+  try { localStorage.setItem(KEY + '-cookies', c); } catch (e) {}
+  if (c === 'no') ckWrite('', 0); else if (home) ckWrite(home[0], CK_AGE);
+  $('ckb').hidden = true; ckPolicy();
+}
+function ckPolicy() {
+  const c = ckChoice(), v = ckGet(), name = `<code>${esc(CK)}</code>`;
+  $('ckp').firstElementChild.innerHTML = `<h2 id="ckpH">Cookie policy</h2>
+    <p>${esc(SITE.title)} uses one cookie, to remember the airport you picked last. There are no advertising, analytics or tracking cookies.</p>
+    <h3>The cookie</h3>
+    <ul><li>Name: ${name}, set by this site only (first party), for this site only.</li>
+    <li>What it holds: the code of the last airport you picked (for example <code>KSFO</code>), and nothing else.</li>
+    <li>What it's for: when you open the site without an airport in the address, it opens at that airport. With no cookie it opens on the whole globe.</li>
+    <li>How long: a year from the last time you picked an airport.</li>
+    <li>It isn't shared with anyone or used to identify you.</li></ul>
+    <h3>Settings kept in your browser</h3>
+    <p>Display settings (map layers, the scope layout, filters, text size and the like) and your answer to the cookie notice are kept in your browser's local storage. They stay on your device and aren't sent to the server.</p>
+    <h3>Your choice</h3>
+    <p>Choose No thanks to delete the cookie and stop it being set; the site then opens on the globe. You can also clear it in your browser's settings at any time.</p>
+    <p class="ckst">Now: ${c === 'no' ? 'off (not remembering an airport)' : v ? `remembering <code>${esc(v)}</code>` : 'on, no airport picked yet'}.</p>
+    <div class="ckbtns">${c === 'no' ? '<button data-ck="ok">Remember my airport</button>' : '<button data-ck="no">No thanks</button>'}<button class="ok" data-ckx>Close</button></div>`;
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-ckp]')) { e.preventDefault(); ckPolicy(); $('ckp').hidden = false; $('ckp').querySelector('[data-ckx]').focus(); return; }
+  const b = e.target.closest('[data-ck]'); if (b) { ckSet(b.dataset.ck); return; }
+  if (e.target.closest('[data-ckx]') || e.target === $('ckp')) $('ckp').hidden = true;
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('ckp').hidden) { $('ckp').hidden = true; e.stopPropagation(); } }, true);
+if (!ckChoice()) $('ckb').hidden = false;
+
 let hashT = 0;
 function viewChanged(now) {
   clearTimeout(hashT); hashT = setTimeout(() => {
@@ -4044,15 +4101,18 @@ function bdChart() {
 (async () => {
   makeScope({ lat:37.62, lon:-122.38, half:52 }); makeScope({ lat:37.62, lon:-122.38, half:3 }); use(scopes[0]);
   onInput();
-  setLayout((() => { try { return localStorage.getItem(KEY + '-tiles'); } catch (e) { return null; } })() || 'one');
-  resize(); requestAnimationFrame(frame); renderFlt(); renderCard();
   const h = decodeURIComponent(location.hash.slice(1));
   let want = null;
   const m = h.match(/^(-?[\d.]+),(-?[\d.]+),([\d.]+)$/);
+  // no hash: the airport picked last (the cookie), unless a replay or a flight's history is opening; else the whole globe
+  const last = ckChoice() !== 'no' && ckGet(), q0 = new URLSearchParams(location.search);
   if (m) { Object.assign(view, { lat:+m[1], lon:+m[2], half:Math.max(HALF_MIN, Math.min(HALF_GLOBE, +m[3])) }); Object.assign(scopes[1].view, { lat:+m[1], lon:+m[2] }); }
   if (m) {}
-  else if (h || (SITE.start && (SITE.tl_home || !new URLSearchParams(location.search).get('tl')) && !new URLSearchParams(location.search).get('fh'))) want = (h || SITE.start).split('/');
-  else Object.assign(view, { lat:38, lon:-35, half:R_NM * 1.05 });        // no hash and no SITE.start: the whole globe
+  else if (h || (last && /^[\w-]{2,8}$/.test(last) && (SITE.tl_home || !q0.get('tl')) && !q0.get('fh'))) want = (h || last).split('/');
+  else Object.assign(view, { lat:20, lon:0, half:R_NM * 1.05 });          // nothing to open on: the whole globe, centred on nowhere in particular
+  // the layout kept from last time, but one scope (no split) when opening on the globe with no airport
+  if (want || m) setLayout((() => { try { return localStorage.getItem(KEY + '-tiles'); } catch (e) { return null; } })() || 'one'); else setLayout('one', false);
+  resize(); requestAnimationFrame(frame); renderFlt(); renderCard();
   if (has('servers')) { renderServers(); loadServers(); }
   if (has('atc')) atcInit();
   if (has('board')) bdInit();
