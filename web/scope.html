@@ -2718,7 +2718,17 @@ async function loadRoutes() {
 }
 function guessFlow(a) {
   if (a.ground) return gc(a.lat, a.lon, home[5], home[6]) < 4 ? 'gnd' : '';
-  return routeFlow(a);
+  return routeFlow(a) || endsFlow(a);
+}
+// no route of its own (not asked yet, or farther out than they're asked for): the worldwide feed's origin and destination
+// for it (r[9], r[10]: livescope's filed or known routes, infinitescope's filed plans), so no arrival here is left out
+let endsOf = null, endsW = null;
+function endsFlow(a) {
+  if (!WORLD || !WORLD.ac) return '';
+  if (endsW !== WORLD) { endsW = WORLD; endsOf = new Map(); for (const r of WORLD.ac) if (r[10] || r[9]) endsOf.set(String(r[0]), r); }
+  const r = endsOf.get(String(a.id)); if (!r) return '';
+  const id = home[0].toUpperCase();
+  return r[10] === id ? 'arr' : r[9] === id ? 'dep' : 'x';
 }
 function updateFlow() {
   const now = Date.now();
