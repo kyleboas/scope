@@ -3108,8 +3108,7 @@ function inRender() {
       `<div class="tb"><button data-itab="arr" class="${dep ? '' : 'on'}">ARRIVALS</button><button data-itab="dep" class="${dep ? 'on' : ''}">DEPARTURES</button></div>` +
       `<div class="ctl" title="WITHIN: leave out those farther than this${dep ? ` (${IN_DEP_NM} nm when empty)` : ''}"><span style="flex:1"></span>WITHIN <input data-in="max" inputmode="numeric" placeholder="any" value="${esc(inSet.max)}"> nm</div>` +
       `<div class="rh"><span>FLIGHT</span><span>TYPE</span><span>${dep ? 'TO' : 'FROM'}</span><span>ALT</span><span>GS</span><span>NM</span><span>${dep ? 'DEST' : 'ETE'}</span></div><div class="il"></div>` +
-      `<div class="lg">${IN_SEP.map(([s, , c]) => `<span><i style="background:${c}8c"></i>${s} s</span>`).join('')}<span>apart</span></div>` +
-      `<div class="note">${dep ? 'Time since it left, at its ground speed' : 'Time to go at its ground speed, straight in'}. Dimmed numbers: past the live feed, from its filed ${dep ? 'origin' : 'destination'}.</div>`;
+      `<div class="lg">${IN_SEP.map(([s, , c]) => `<span><i style="background:${c}8c"></i>${s} s</span>`).join('')}<span>apart</span></div>`;
   }
   if (has('board')) inBoard(p);
   const il = p.querySelector('.il'), top = il.scrollTop, rows = inRows();
