@@ -179,6 +179,9 @@
   #more { position:absolute; right:max(8px, env(safe-area-inset-right)); top:calc(100% - 8px); z-index:7; display:flex; flex-direction:column; align-items:stretch; min-width:170px;
           padding:4px 0; background:rgba(28,28,30,.98); border:1px solid var(--line); border-radius:8px; box-shadow:0 8px 24px #0008; text-shadow:none; }
   body.hmenu #moreBtn { display:block; }
+  /* still too narrow with those folded away: the servers on a row of their own below the clock, as on phones */
+  body.hwrap header { flex-wrap:wrap; row-gap:0; } body.hwrap #srvs { order:9; flex-basis:100%; }
+  body.hwrap #hmetar { flex:1 1 0; text-align:right; }   /* the METAR shrinks into the first row rather than wrapping */
   #more[hidden] { display:none; }
   #more > button { text-align:left; padding:9px 14px; border-radius:0; font-size:13px; } #more > button[hidden] { display:none; }
   #more > .altf { padding:4px 10px; font-size:13px; } #more > .altf input { font-size:13px; width:6ch; padding:7px 2px; }
@@ -306,7 +309,8 @@
     body { grid-template-columns:1fr; }
     header { padding:3px max(8px, env(safe-area-inset-right)) 10px max(8px, env(safe-area-inset-left)); }
     #q { width:120px; } #srvs button i { display:none; } #res { width:min(340px, calc(100vw - 16px)); }
-    #status, #hmetar { display:none; } #tlBtn span { display:none; } #tlbar .sp:not(.own) button:not(:nth-child(3n)), #tlbar .sp.own button:not(.on) { display:none; } #tlbar .ld, #tlbar .t i { display:none; }
+    #hmetar { display:none; } #status { visibility:hidden; flex:1 1 0; }   /* the status's text hidden; it still pushes the servers and buttons to the right */
+    #tlBtn span { display:none; } #tlbar .sp:not(.own) button:not(:nth-child(3n)), #tlbar .sp.own button:not(.on) { display:none; } #tlbar .ld, #tlbar .t i { display:none; }
     #side { position:fixed; right:0; top:var(--hh, 36px); bottom:0; width:min(330px, 50vw); z-index:3; background:rgba(28,28,30,.97); display:none;
             padding-right:env(safe-area-inset-right); }
     body.listOpen #side { display:flex; }
@@ -334,7 +338,7 @@
     header { flex-wrap:wrap; row-gap:0; gap:4px; }
     #clock { font-size:12px; margin-right:0; } .srch { flex:1 1 0; min-width:0; position:static; } #q { width:100%; }
     #res { left:8px; right:8px; width:auto; top:calc(100% - 3px); }
-    header button { padding:5px 5px; } #srvs { order:9; flex-basis:100%; }
+    #status { display:none; } header button { padding:5px 5px; } #srvs { order:9; flex-basis:100%; }
     #tiles.one ~ .flt { bottom:calc(max(6px, env(safe-area-inset-bottom)) + 36px); }
     body.tlStrip #tiles.one ~ .flt { bottom:82px; } #tlbar.strip .du { display:none; } #tlbar.strip .t { margin-right:auto; }
     #gnote { max-width:calc(100% - 16px); overflow:hidden; text-overflow:ellipsis; }
@@ -3800,9 +3804,9 @@ function bdChart() {
   // the picked airport's button stays in the header, just right of ATC, when the rest fold away
   const apt = $('listBtn'), aptMark = document.createComment('listBtn'); apt.before(aptMark);
   const show = on => { menu.hidden = !on; btn.classList.toggle('on', on); };
-  // the width the header's things need on one row: the server buttons (which wrap below), the status and METAR (which shrink)
-  // and the menu itself left out; the search box counted at 110 px at least, as it shrinks too
-  const SKIP = new Set(['srvs', 'status', 'hmetar', 'more', 'moreBtn']);
+  // the width the header's things need on one row: the status and METAR (which shrink) and the menu left out (⋯ itself counted
+  // once it shows); the search box counted at 110 px at least, as it shrinks too
+  const SKIP = new Set(['status', 'hmetar', 'more']);
   const fits = () => {
     const cs = getComputedStyle(hdr), gap = parseFloat(cs.columnGap) || 0;
     let w = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) - gap;
@@ -3813,9 +3817,10 @@ function bdChart() {
   const place = () => {
     if (busy) return; busy = true;
     const was = document.body.classList.contains('hmenu');
-    document.body.classList.remove('hmenu'); for (const [el, mark] of items) mark.after(el); aptMark.after(apt);
+    document.body.classList.remove('hmenu', 'hwrap'); for (const [el, mark] of items) mark.after(el); aptMark.after(apt);
     const fold = PHONE.matches || !fits();
     if (fold) { document.body.classList.add('hmenu'); for (const [el] of items) menu.append(el); $('atcBtn').after(apt); }
+    if (fold && !fits()) document.body.classList.add('hwrap');   // the servers' row below
     if (!fold || !was) show(false);
     resize(); requestAnimationFrame(() => { busy = false; });
   };
