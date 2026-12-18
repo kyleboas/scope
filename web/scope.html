@@ -1367,11 +1367,12 @@ function drawAircraft() {
     const col = isSel ? COL.sel : out || cst ? COL.dbDim : COL.db;   // an emergency's tag looks like any other, its label red after the callsign
     const lx = px + 10*d, ly = py - 12*d, bx = lx + 3*d, fs = TAG(a.ground ? 10 : 11), lh = (fs + 2) * d;
     const l3 = !a.ground && a.l3 ? a.l3 : '';                // a.l3: the site's third line (sim replays: assigned heading and altitude)
-    if (!tagFits(px - 3*d, ly - 2*d - fs * d, bx + Math.max(a.cs.length, 7) * .62 * fs * d, Math.max(py + 3*d, ly - 2*d + (l3 ? 2 : 1) * lh + 3*d), isSel || isHov || emer || keep || (out ? 2 : 0))) continue;
+    const tcs = showCs(a.cs);
+    if (!tagFits(px - 3*d, ly - 2*d - fs * d, bx + Math.max(tcs.length, 7) * .62 * fs * d, Math.max(py + 3*d, ly - 2*d + (l3 ? 2 : 1) * lh + 3*d), isSel || isHov || emer || keep || (out ? 2 : 0))) continue;
     tagNow.add(a.id);
     ctx.strokeStyle = col; ctx.lineWidth = d; ctx.beginPath(); ctx.moveTo(px + 4*d, py - 4*d); ctx.lineTo(lx, ly); ctx.stroke();
     ctx.font = FONT(fs); ctx.fillStyle = col;
-    const l1 = a.cs + (radioTalk.has(a.cs) ? ' ◀' : '');
+    const l1 = tcs + (radioTalk.has(a.cs) ? ' ◀' : '');
     ctx.fillText(l1, bx, ly - 2*d);
     if (emer) { ctx.fillStyle = COL.alert; ctx.fillText(' ' + a.emer, bx + ctx.measureText(l1).width, ly - 2*d); ctx.fillStyle = col; }
     const l2 = a.ground ? (a.gt != null ? a.gt : a.gs > 2 ? groundTag(a) : '') : a3(a.alt) + (a.vs > 300 ? '↑' : a.vs < -300 ? '↓' : ' ') + ' ' + String(Math.round(a.gs / 10)).padStart(2, '0') + (cst ? ' CST' : '');
@@ -1481,7 +1482,7 @@ function drawWorld() {
       const wo = w.k === 1 || w.k === 4;         // filtered out: a full tag only with TAGS, in dim green, never forced, not zoomed far out
       if (wo ? w.m !== 'tag' || view.half > 300 : w.k !== 0 && w.k !== 3) continue;
       const [x, y, z] = proj(w.p[0], w.p[1]); if (!tagInView(x, y, z)) continue;
-      const [hex, , , , gs, alt, , cs] = w.r, c = wo ? (w.est ? '#2c5a2c' : COL.dbDim) : w.est ? COL.dbDim : COL.db, lx = x + 10*d, ly = y - 12*d;
+      const [hex, , , , gs, alt, , cs0] = w.r, cs = cs0 && showCs(cs0), c = wo ? (w.est ? '#2c5a2c' : COL.dbDim) : w.est ? COL.dbDim : COL.db, lx = x + 10*d, ly = y - 12*d;
       if (!tagFits(x - 3*d, ly - 2*d - fs * d, lx + 3*d + Math.max((cs || hex).length, 7) * .62 * fs * d, Math.max(y + 3*d, ly - 2*d + wl + 3*d), wo ? 2 : fOn)) continue;
       if (++n > 400 && (!fOn || wo)) { if (!wo) tagMiss++; break; }
       tagNow.add(wk(w)); ctx.globalAlpha = wo ? othA() : 1;
@@ -2981,7 +2982,7 @@ function inPanel(on) {
   if (on && bdOpen()) bdPanel(false);
   $('inp').hidden = !on; document.body.classList.toggle('inOpen', on);
   if (on && small.matches) document.body.classList.add('listOpen');
-  if (on) { inBuilt = ''; worldFetchT = 0; loadWorld(); if (!airlinesAsked) { airlinesAsked = true; geo('airlines').then(j => { AIRLINES = j; inRender(); }).catch(() => { airlinesAsked = false; }); } }
+  if (on) { inBuilt = ''; worldFetchT = 0; loadWorld(); loadAirlines(); }
   inRender(); updateSide(); resize(); renderFlt();
 }
 function inInit() {
@@ -3004,12 +3005,23 @@ function inCarry(r) {                                // a worldwide row's positi
   const [, la, lo, trk, gs, , ts] = r, dt = Math.min(1200, Math.max(0, Date.now() / 1000 - ts));
   return gs > 30 ? dest(la, lo, trk, gs / 3600 * dt) : [la, lo];
 }
-// Infinite Flight's callsigns are spoken ones ("Speedbird 287 Heavy"): written as on a real scope, the ICAO code and the number
-// (BAW287), by the radio callsign or the airline's name (web/geo/airlines.json, from OpenFlights); one not known stays as it is
+// Infinite Flight's callsigns are spoken ones ("Speedbird 287 Heavy"): in data tags and the inbounds panel they're written as on
+// a real scope, the ICAO code and the number (BAW287), by the radio callsign or the airline's name (web/geo/airlines.json, from
+// OpenFlights, loaded on sites with 'atc' or 'inbounds'); a callsign without a space (already ICAO) or not known stays as it is
 let AIRLINES = null, airlinesAsked = false;
+function loadAirlines() {
+  if (airlinesAsked || !inOk()) return; airlinesAsked = true;
+  geo('airlines').then(j => { AIRLINES = j; csMemo.clear(); mapKey = ''; worldGen++; inRender(); }).catch(() => { airlinesAsked = false; });
+}
+const csMemo = new Map();
+function showCs(cs) {
+  cs = String(cs || ''); if (!AIRLINES || !cs.includes(' ')) return cs;
+  let v = csMemo.get(cs); if (v === undefined) { v = inCs(cs); if (csMemo.size > 5000) csMemo.clear(); csMemo.set(cs, v); }
+  return v;
+}
 function inCs(cs) {
   cs = String(cs || '').trim().replace(/\s+(heavy|super)$/i, ''); if (!cs) return '----';
-  const m = AIRLINES && cs.match(/^(.*?[A-Za-z].*?)[\s-]*(\d+[A-Za-z]{0,2})$/); if (!m) return cs;
+  const m = AIRLINES && cs.includes(' ') && cs.match(/^(.*?[A-Za-z].*?)[\s-]*(\d+[A-Za-z]{0,2})$/); if (!m) return cs;
   const w = m[1].toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(), c = AIRLINES[w] || AIRLINES[w.replace(/ /g, '')];
   return c ? c + m[2].toUpperCase() : cs;
 }
@@ -3815,7 +3827,7 @@ function bdChart() {
   if (has('servers')) { renderServers(); loadServers(); }
   if (has('atc')) atcInit();
   if (has('board')) bdInit();
-  if (inOk()) inInit();
+  if (inOk()) { inInit(); loadAirlines(); }
   const tlq = new URLSearchParams(location.search).get('tl');
   const fhq = new URLSearchParams(location.search).get('fh');
   if (has('history') && fhq && !tlq) fhOpen(fhq, +new URLSearchParams(location.search).get('t') || 0, !m && !h);
