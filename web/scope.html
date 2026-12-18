@@ -276,6 +276,10 @@
   #inp .ctl input:focus { border-color:var(--fg2); } #inp .ctl button { padding:2px 6px; font-size:11px; } #inp .ctl button.on { color:var(--fg); background:var(--alt); }
   #inp .rh, #inp .r { display:grid; grid-template-columns:minmax(0, 1fr) 4.5ch 2.2ch 5.5ch 3.5ch 4.5ch 5ch; gap:0 6px; padding:2px 10px; white-space:nowrap; }
   #inp .rh { color:var(--dim); padding-top:5px; } #inp .rh > * { font-size:10px; letter-spacing:.06em; } #inp .r > :nth-child(n+3), #inp .rh > :nth-child(n+3) { text-align:right; font-variant-numeric:tabular-nums; }
+  #inp .tb { display:flex; gap:2px; padding:2px 8px 4px; } #inp .tb button { flex:1; font-size:12px; } #inp .tb button.on { color:var(--fg); background:var(--alt); }
+  #inp .sh, #inp .s { display:grid; grid-template-columns:minmax(0, 1fr) 5.5ch 11ch 5ch; gap:0 6px; padding:2px 10px; white-space:nowrap; } #inp .sh { color:var(--dim); } #inp .sh > * { font-size:10px; letter-spacing:.06em; }
+  #inp .s b { color:var(--fg); font-weight:500; overflow:hidden; text-overflow:ellipsis; } #inp .s > span:nth-child(3) { color:var(--dim); overflow:hidden; text-overflow:ellipsis; } #inp .s > span:last-child, #inp .sh > span:last-child { text-align:right; }
+  #inp .s.lv { cursor:pointer; } #inp .s.lv:hover { background:var(--alt); } #inp .s .st-taxiing, #inp .s .st-atthegate { color:var(--fg); } #inp .s .st-cancelled { color:var(--bad); }
   #inp .il { flex:1 1 auto; min-height:80px; overflow:auto; overscroll-behavior:contain; }
   #inp .r { cursor:pointer; } #inp .r:hover { background:var(--alt); } #inp .r b { color:var(--fg); font-weight:500; overflow:hidden; text-overflow:ellipsis; }
   #inp .r.hl b { font-weight:700; } #inp .r.hl .ar { color:var(--fg); }
@@ -373,7 +377,7 @@
   <div id="tlbar" hidden></div>
   <div id="idle">Paused after a while without input.<br>Tap anywhere to resume.</div>
   <div class="flt" id="flt" title="Pick an airport, then show only its arrivals and/or departures. OTHERS: what the aircraft it leaves out look like">
-    <button data-f="all">ALL</button><button data-f="arr">ARR</button><button data-f="dep">DEP</button><button data-f="both">ARR+DEP</button><button data-h title="The aircraft left out by ARR / DEP (click to change): grey with a dim data tag, grey with a short tag (altitude and wake category), grey dots without tags, or hidden">OTHERS TAGS</button><button data-t id="fltTags" hidden title="Data tags while zoomed out past 60 nm: on or off (the layers' &quot;Zoomed out past 60 nm&quot;)">TAGS</button><button data-i id="fltIn" hidden title="The picked airport's inbounds: its arrivals in order of time to go, coloured by the spacing between them">INBOUNDS</button>
+    <button data-f="all">ALL</button><button data-f="arr">ARR</button><button data-f="dep">DEP</button><button data-f="both">ARR+DEP</button><button data-h title="The aircraft left out by ARR / DEP (click to change): grey with a dim data tag, grey with a short tag (altitude and wake category), grey dots without tags, or hidden">OTHERS TAGS</button><button data-t id="fltTags" hidden title="Data tags while zoomed out past 60 nm: on or off (the layers' &quot;Zoomed out past 60 nm&quot;)">TAGS</button><button data-i id="fltIn" hidden title="The picked airport's inbounds and departures, in order, coloured by the spacing between them">INBOUNDS</button>
   </div>
 </div>
 <div id="side">
@@ -2971,10 +2975,10 @@ async function loadAtc() {
 // by filed destination, r[10]) in order of time to go at their ground speed, each coloured by how close it is to the one ahead or
 // behind (10, 30, 60, 120 s). FROM: the bearing from the airport, so a range of it (FROM ... SPLIT) can be bolded, or split off
 // into its own sequence for an airport landing on more than one runway. Positions are carried on every second.
-function inOk() { return has('atc') || has('inbounds'); }
+function inOk() { return has('atc') || has('inbounds') || has('board'); }   // livescope: its 'board'
 function inOpen() { const p = $('inp'); return !!p && !p.hidden; }
 const IN_SEP = [[10, 's10', '#fffa9f'], [30, 's30', '#80daeb'], [60, 's60', '#daceca'], [120, 's120', '#8e8e93']];
-let inSet = (() => { try { return { lo: '', hi: '', split: false, max: '', ...JSON.parse(localStorage.getItem(KEY + '-inb')) }; } catch (e) { return { lo: '', hi: '', split: false, max: '' }; } })();
+let inSet = (() => { try { return { lo: '', hi: '', split: false, max: '', tab: 'arr', ...JSON.parse(localStorage.getItem(KEY + '-inb')) }; } catch (e) { return { lo: '', hi: '', split: false, max: '' }; } })();
 let inHeld = 0, inBuilt = '';                       // inHeld: a press on the list, so it isn't redrawn under the click
 function inLink() { return '<a href="#" id="inLink" title="Its arrivals in order, with time to go and the spacing between them">Inbounds</a>'; }
 function inPanel(on) {
@@ -2992,6 +2996,7 @@ function inInit() {
   p.addEventListener('click', e => {
     if (e.target.closest('#inX')) { inPanel(false); return; }
     if (e.target.closest('#inSp')) { inSet.split = !inSet.split; inSave(); return; }
+    const tb = e.target.closest('[data-itab]'); if (tb) { inSet.tab = tb.dataset.itab; inSave(); return; }
     const r = e.target.closest('[data-isel]'); if (!r) return;
     const id = r.dataset.isel, live = S && S.aircraft.find(a => String(a.id) === id);
     if (live) { select(live.id); inRender(); return; }
@@ -3007,10 +3012,10 @@ function inCarry(r) {                                // a worldwide row's positi
 }
 // Infinite Flight's callsigns are spoken ones ("Speedbird 287 Heavy"): in data tags and the inbounds panel they're written as on
 // a real scope, the ICAO code and the number (BAW287), by the radio callsign or the airline's name (web/geo/airlines.json, from
-// OpenFlights, loaded on sites with 'atc' or 'inbounds'); a callsign without a space (already ICAO) or not known stays as it is
+// OpenFlights, loaded on sites with 'atc'); a callsign without a space (already ICAO) or not known stays as it is
 let AIRLINES = null, airlinesAsked = false;
 function loadAirlines() {
-  if (airlinesAsked || !inOk()) return; airlinesAsked = true;
+  if (airlinesAsked || !has('atc')) return; airlinesAsked = true;   // only Infinite Flight's callsigns are spoken ones
   geo('airlines').then(j => { AIRLINES = j; csMemo.clear(); mapKey = ''; worldGen++; inRender(); }).catch(() => { airlinesAsked = false; });
 }
 const csMemo = new Map();
@@ -3028,20 +3033,35 @@ function inCs(cs) {
 const inMach = (gs, alt) => gs / (661.47 * Math.sqrt(Math.max(216.65, 288.15 - 0.0019812 * alt) / 288.15));   // ground speed as Mach (no wind)
 const inInRange = b => { const lo = parseInt(inSet.lo, 10), hi = parseInt(inSet.hi, 10);
   if (!isFinite(lo) || !isFinite(hi)) return null; return lo <= hi ? b >= lo && b <= hi : b >= lo || b <= hi; };
+// departures (the DEPARTURES tab): airborne ones leaving it, out to IN_DEP_NM, nearest (newest) first; their time is how long
+// since they left at their ground speed, so the same colours say how close behind each other they went
+const IN_DEP_NM = 250;
+// and on sites with a board (livescope), the ones still to go: the board's departures (filed with the FAA, else seen leaving on
+// other days) from 10 min ago to 3 h ahead, less those already in the air above; null on sites without one
+let inBdT = 0;
+function inSched(air) {
+  if (!has('board')) return null;
+  if ((!BD || BD.id !== home[0]) && Date.now() - inBdT > 15000 || Date.now() - inBdT > 60000) { inBdT = Date.now(); bdLoad(); }
+  if (!BD || BD.id !== home[0] || BD.err) return [];
+  const now = Date.now() / 1000, up = new Set(air.map(r => String(r.cs).trim().toUpperCase()));
+  return bdRows('dep').filter(r => r.t >= now - 600 && r.t <= now + 3 * 3600 && r.st !== 'departed' && r.st !== 'en route' && r.st !== 'landed' &&
+    !up.has(String(r.cs).trim().toUpperCase())).slice(0, 60);
+}
 function inRows() {
-  const id = home[0].toUpperCase(), rows = new Map(), types = new Map();
+  const id = home[0].toUpperCase(), dep = inSet.tab === 'dep', want = dep ? 'dep' : 'arr', end = dep ? 0 : 3, rows = new Map(), types = new Map();
   for (const o of ATC_APS || []) if (o.icao === id) for (const r of o.inbound) types.set(String(r.id), r.type);
   if (S && !RP) for (const a of S.aircraft) {
-    if (a.ground || !(flowOf(a) === 'arr' || (a.route && String(a.route[3]).toUpperCase() === id))) continue;
-    const [la, lo] = pos(a); rows.set(String(a.id), { id: String(a.id), cs: a.cs, type: a.type, lat: la, lon: lo, gs: a.gs, alt: a.alt });
+    if (a.ground || !(flowOf(a) === want || (a.route && String(a.route[end]).toUpperCase() === id))) continue;
+    const [la, lo] = pos(a), rt = routeOf(a);
+    rows.set(String(a.id), { id: String(a.id), cs: a.cs, type: a.type, lat: la, lon: lo, gs: a.gs, alt: a.alt, to: rt && String(rt[0]).toUpperCase() === id ? rt[3] : '' });
   }
   if (WORLD && WORLD.ac && !RP) for (const r of WORLD.ac) {
-    const k = String(r[0]); if (r[8] || rows.has(k) || worldFlow(r) !== 'arr') continue;
-    const [la, lo] = inCarry(r); rows.set(k, { id: k, cs: r[7], type: types.get(k) || '', lat: la, lon: lo, gs: r[4], alt: r[5] * 100, far: true });
+    const k = String(r[0]); if (r[8] || rows.has(k) || worldFlow(r) !== want) continue;
+    const [la, lo] = inCarry(r); rows.set(k, { id: k, cs: r[7], type: types.get(k) || '', lat: la, lon: lo, gs: r[4], alt: r[5] * 100, far: true, to: r[10] || '' });
   }
-  const max = parseFloat(inSet.max), out = [];
+  const max = parseFloat(inSet.max), lim = isFinite(max) && max > 0 ? max : dep ? IN_DEP_NM : Infinity, out = [];
   for (const r of rows.values()) {
-    r.nm = gc(home[5], home[6], r.lat, r.lon); if (isFinite(max) && max > 0 && r.nm > max) continue;
+    r.nm = gc(home[5], home[6], r.lat, r.lon); if (r.nm > lim) continue;
     r.from = Math.round(brg(home[5], home[6], r.lat, r.lon)) % 360; r.hl = inInRange(r.from);
     r.ete = r.gs > 30 ? r.nm / r.gs * 3600 : null; out.push(r);
   }
@@ -3059,25 +3079,31 @@ const inAlt = a => a >= 18000 ? 'FL' + Math.round(a / 100) : String(Math.round(a
 function inRender() {
   const p = $('inp'); if (!p || p.hidden) return;
   if (!home) { inPanel(false); return; }
-  if (inBuilt !== home[0]) {                         // the header and controls, built once per airport so the boxes keep focus
-    inBuilt = home[0];
-    p.innerHTML = `<div class="bh"><button class="x" id="inX" aria-label="Close">✕</button><b>${esc(home[0])} inbounds</b> <span class="dim" id="inN"></span><br><span class="dim">${esc(home[2])}</span></div>` +
-      `<div class="ctl" title="FROM: a range of bearings from the airport (e.g. 090 to 270), its arrivals in bold. SPLIT: sequence them apart from the rest (one runway each). WITHIN: leave out those farther than this">` +
-      `FROM <input data-in="lo" inputmode="numeric" placeholder="min" value="${esc(inSet.lo)}">–<input data-in="hi" inputmode="numeric" placeholder="max" value="${esc(inSet.hi)}">°` +
+  const dep = inSet.tab === 'dep';
+  if (inBuilt !== home[0] + inSet.tab) {             // the header and controls, built once per airport and tab so the boxes keep focus
+    inBuilt = home[0] + inSet.tab;
+    p.innerHTML = `<div class="bh"><button class="x" id="inX" aria-label="Close">✕</button><b>${esc(home[0])} ${dep ? 'departures' : 'inbounds'}</b> <span class="dim" id="inN"></span><br><span class="dim">${esc(home[2])}</span></div>` +
+      `<div class="tb"><button data-itab="arr" class="${dep ? '' : 'on'}">ARRIVALS</button><button data-itab="dep" class="${dep ? 'on' : ''}">DEPARTURES</button></div>` +
+      `<div class="ctl" title="${dep ? 'TO' : 'FROM'}: a range of bearings from the airport (e.g. 090 to 270), its ${dep ? 'departures' : 'arrivals'} in bold. SPLIT: sequence them apart from the rest (one runway each). WITHIN: leave out those farther than this${dep ? ` (${IN_DEP_NM} nm when empty)` : ''}">` +
+      `${dep ? 'TO' : 'FROM'} <input data-in="lo" inputmode="numeric" placeholder="min" value="${esc(inSet.lo)}">–<input data-in="hi" inputmode="numeric" placeholder="max" value="${esc(inSet.hi)}">°` +
       `<button id="inSp" class="${inSet.split ? 'on' : ''}">SPLIT</button><span style="flex:1"></span>WITHIN <input data-in="max" inputmode="numeric" placeholder="any" value="${esc(inSet.max)}"> nm</div>` +
-      `<div class="rh"><span>FLIGHT</span><span>TYPE</span><span>FROM</span><span>ALT</span><span>GS</span><span>NM</span><span>ETE</span></div><div class="il"></div>` +
+      `<div class="rh"><span>FLIGHT</span><span>TYPE</span><span>${dep ? 'TO' : 'FROM'}</span><span>ALT</span><span>GS</span><span>NM</span><span>${dep ? 'DEST' : 'ETE'}</span></div><div class="il"></div>` +
       `<div class="lg">${IN_SEP.map(([s, , c]) => `<span><i style="background:${c}8c"></i>${s} s</span>`).join('')}<span>apart</span></div>` +
-      `<div class="note">Time to go at its ground speed, straight in. Dimmed numbers: past the live feed, from its filed destination.</div>`;
+      `<div class="note">${dep ? 'Time since it left, at its ground speed' : 'Time to go at its ground speed, straight in'}. Dimmed numbers: past the live feed, from its filed ${dep ? 'origin' : 'destination'}.</div>`;
   }
   $('inSp').classList.toggle('on', !!inSet.split);
   const il = p.querySelector('.il'), top = il.scrollTop, rows = inRows();
   const hasRange = inInRange(0) != null;
-  const groups = inSet.split && hasRange ? [[`FROM ${String(inSet.lo).padStart(3, '0')}–${String(inSet.hi).padStart(3, '0')}°`, rows.filter(r => r.hl)], ['THE REST', rows.filter(r => !r.hl)]] : [['', rows]];
+  const groups = inSet.split && hasRange ? [[`${dep ? 'TO' : 'FROM'} ${String(inSet.lo).padStart(3, '0')}–${String(inSet.hi).padStart(3, '0')}°`, rows.filter(r => r.hl)], ['THE REST', rows.filter(r => !r.hl)]] : [['', rows]];
   const row = r => `<div class="r ${r.sep}${r.hl ? ' hl' : ''}${r.far ? ' far' : ''}${String(sel) === r.id || String(wantSel) === r.id ? ' on' : ''}" data-isel="${esc(r.id)}"` +
-    ` title="${esc(r.cs)}${r.type ? ' ' + esc(r.type) : ''} · from ${String(r.from).padStart(3, '0')}° · ${r.gs} kt, M${inMach(r.gs, r.alt).toFixed(2)} · ${Math.round(r.alt).toLocaleString()} ft${isFinite(r.gap) ? ` · ${Math.round(r.gap)} s from the nearest in sequence` : ''}">` +
-    `<b>${esc(inCs(r.cs))}</b><span>${esc((r.type || '').slice(0, 4))}</span><span><i class="ar" style="font-style:normal;transform:rotate(${r.from}deg)">↑</i></span><span>${inAlt(r.alt)}</span><span>${r.gs}</span><span>${r.nm < 100 ? r.nm.toFixed(1) : Math.round(r.nm)}</span><span>${inEte(r.ete)}</span></div>`;
-  il.innerHTML = rows.length ? groups.map(([h, rs]) => (h ? `<div class="gh">${h} · ${rs.length}</div>` : '') + inSeq(rs).map(row).join('')).join('')
-    : `<div class="note">${S || WORLD ? `No arrivals to ${esc(home[0])} found.` : 'Loading…'}</div>`;
+    ` title="${esc(r.cs)}${r.type ? ' ' + esc(r.type) : ''} · ${dep ? 'out' : 'from'} ${String(r.from).padStart(3, '0')}°${dep && r.ete != null ? ` · left ~${inEte(r.ete)} ago` : ''} · ${r.gs} kt, M${inMach(r.gs, r.alt).toFixed(2)} · ${Math.round(r.alt).toLocaleString()} ft${isFinite(r.gap) ? ` · ${Math.round(r.gap)} s from the nearest in sequence` : ''}">` +
+    `<b>${esc(inCs(r.cs))}</b><span>${esc((r.type || '').slice(0, 4))}</span><span><i class="ar" style="font-style:normal;transform:rotate(${r.from}deg)">↑</i></span><span>${inAlt(r.alt)}</span><span>${r.gs}</span><span>${r.nm < 100 ? r.nm.toFixed(1) : Math.round(r.nm)}</span><span>${dep ? esc(r.to || '') : inEte(r.ete)}</span></div>`;
+  const sch = dep ? inSched(rows) : null;
+  il.innerHTML = (rows.length ? (sch ? `<div class="gh">AIRBORNE · ${rows.length}</div>` : '') + groups.map(([h, rs]) => (h ? `<div class="gh">${h} · ${rs.length}</div>` : '') + inSeq(rs).map(row).join('')).join('')
+    : `<div class="note">${S || WORLD ? `No ${dep ? 'departures from' : 'arrivals to'} ${esc(home[0])} ${dep ? 'in the air' : 'found'}.` : 'Loading…'}</div>`) +
+    (sch == null ? '' : `<div class="gh">SCHEDULED${sch.length ? ' · ' + sch.length : ''}</div>` + (sch.length ? `<div class="sh"><span>FLIGHT</span><span>TIME</span><span>STATUS</span><span>DEST</span></div>` +
+      sch.map(r => `<div class="s${r.live ? ' lv' : ''}"${r.live ? ` data-isel="${esc(r.live)}"` : ''} title="${esc(r.cs)}${r.sched && r.sched !== r.t ? ' · scheduled ' + bdZ(r.sched) : ''}"><b>${esc(r.cs)}</b><span>${bdZ(r.t)}</span><span class="st-${r.st.replace(/ /g, '')}">${esc(r.st)}</span><span>${esc(r.apt || '')}</span></div>`).join('')
+      : `<div class="note">${BD && BD.id === home[0] ? (BD.err ? esc(BD.err) : BD.filed ? 'None in the next 3 hours.' : 'Not known here: scheduled departures come from FAA filed flight plans.') : 'Loading…'}</div>`));
   il.scrollTop = top; $('inN').textContent = rows.length ? `· ${rows.length}` : '';
 }
 // SITE.idle_min: stop downloading after that long without input (infinitescope: Infinite Flight's API rules), until there is some
