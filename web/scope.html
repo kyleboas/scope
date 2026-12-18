@@ -1065,8 +1065,9 @@ function drawProcs(c) {
 }
 
 // airport ground maps from OpenStreetMap: the server's copy (the Python server fetches an airport the first time it's
-// looked at), or, where the server says "browser" (a Cloudflare Worker, which Overpass doesn't answer), the page asks
-// Overpass itself and keeps the map in this browser for 30 days
+// looked at), or, where the server says "browser" (a Cloudflare Worker, which Overpass doesn't answer), the page makes
+// it: at once from OpenFreeMap's vector tiles (taxiways with their letters, aprons, gates), then the full map from
+// Overpass (taxilanes, hold lines, terminals too), which can take a minute and is kept in this browser for 30 days
 const ground = new Map();              // ident -> {tw, tl, ap, tm, pp, hp} | 'pending' | 'none'
 const groundAsked = new Map(), groundAsking = new Set();
 function loadGround() {
@@ -1093,12 +1094,85 @@ async function groundHere(id, lat, lon) {
   const key = location.origin + '/ground-map/' + id, box = window.caches && await caches.open('scope-ground').catch(() => null);
   const have = box && await box.match(key);
   if (have && Date.now() - Number(have.headers.get('x-fetched')) < GROUND_DAYS * 864e5) return have.json();
-  const q = area => `[out:json][timeout:25];${area === '(area.a)' ? `area["icao"="${id}"]["aeroway"="aerodrome"]->.a;` : ''}(nwr${area}["aeroway"~"^(${GROUND_KINDS})$"];);out geom;`;
-  let els = await overpass(q('(area.a)'));
-  if (!els.length) els = await overpass(q(`(around:3500,${lat},${lon})`));
-  const g = groundBuild(els);
-  if (box) box.put(key, new Response(JSON.stringify(g), { headers: { 'content-type': 'application/json', 'x-fetched': String(Date.now()) } })).catch(() => {});
-  return g;
+  let done = false;
+  const full = (async () => {
+    const q = area => `[out:json][timeout:25];${area === '(area.a)' ? `area["icao"="${id}"]["aeroway"="aerodrome"]->.a;` : ''}(nwr${area}["aeroway"~"^(${GROUND_KINDS})$"];);out geom;`;
+    let els = await overpass(q('(area.a)'));
+    if (!els.length) els = await overpass(q(`(around:3500,${lat},${lon})`));
+    const g = groundBuild(els);
+    if (box) box.put(key, new Response(JSON.stringify(g), { headers: { 'content-type': 'application/json', 'x-fetched': String(Date.now()) } })).catch(() => {});
+    return g;
+  })();
+  full.then(g => { if (done) { ground.set(id, g); groundGen++; mapKey = ''; } else done = true; }).catch(() => {});
+  try { const g = await groundTiles(lat, lon); if (!done) { done = true; return g; } } catch (e) {}
+  return full;                         // the tiles failed, or Overpass was quicker
+}
+// the vector tiles' aeroway layer (OpenMapTiles schema) within 3.5 km of the airport, as a ground map
+let tileUrl = null;
+async function groundTiles(lat, lon) {
+  tileUrl = tileUrl || fetch('https://tiles.openfreemap.org/planet').then(r => r.json()).then(j => j.tiles[0]).catch(e => { tileUrl = null; throw e; });
+  const url = await tileUrl, z = 14, n = 2 ** z, R = 3500, dLa = R / 111320, dLo = dLa / Math.cos(lat * D2R);
+  const tx = lo => (lo + 180) / 360 * n, ty = la => (1 - Math.log(Math.tan(la * D2R) + 1 / Math.cos(la * D2R)) / Math.PI) / 2 * n;
+  const tiles = [];
+  for (let x = Math.floor(tx(lon - dLo)); x <= Math.floor(tx(lon + dLo)); x++)
+    for (let y = Math.floor(ty(lat + dLa)); y <= Math.floor(ty(lat - dLa)); y++) tiles.push([x, y]);
+  const out = { tw: [], tl: [], ap: [], tm: [], pp: [], hp: [] }, r5 = v => Math.round(v * 1e5) / 1e5;
+  await Promise.all(tiles.map(async ([x, y]) => {
+    const r = await fetch(url.replace('{z}', z).replace('{x}', x).replace('{y}', y)); if (!r.ok) throw new Error('tile ' + r.status);
+    for (const f of mvtLayer(new Uint8Array(await r.arrayBuffer()), 'aeroway')) {
+      const ll = ([gx, gy]) => [r5(Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + gy / f.extent) / n))) / D2R), r5((x + gx / f.extent) / n * 360 - 180)];
+      const k = f.props.class, ref = f.props.ref || '';
+      for (const g of f.geom.map(p => p.map(ll))) {
+        if (k === 'gate' && f.type === 1) out.pp.push([ref, ...g[0]]);
+        else if (k === 'taxiway' && f.type === 2 && g.length > 1) out.tw.push([ref, g]);
+        else if (k === 'apron' && f.type === 3 && g.length > 2) out.ap.push(g);
+      }
+    }
+  }));
+  return out;
+}
+// one layer of a Mapbox vector tile: [{type 1 point / 2 line / 3 polygon, props, extent, geom: [[[x, y], ...], ...]}]
+function mvtLayer(buf, want) {
+  let i = 0;
+  const varint = () => { let v = 0, m = 1, b; do { b = buf[i++]; v += (b & 127) * m; m *= 128; } while (b & 128); return v; };
+  const skip = w => { if (w === 0) varint(); else if (w === 1) i += 8; else if (w === 2) i += varint(); else if (w === 5) i += 4; };
+  const msg = (end, on) => { while (i < end) { const t = varint(); on(t >> 3, t & 7) || skip(t & 7); } };
+  const str = () => { const l = varint(), s = new TextDecoder().decode(buf.subarray(i, i + l)); i += l; return s; };
+  const packed = () => { const out = [], end = varint() + i; while (i < end) out.push(varint()); return out; };
+  const zz = v => (v % 2 ? -(v + 1) / 2 : v / 2);
+  const out = [];
+  msg(buf.length, (f, w) => {
+    if (f !== 3 || w !== 2) return false;
+    const end = varint() + i; let name = '', extent = 4096; const keys = [], vals = [], feats = [];
+    msg(end, (f, w) => {
+      if (f === 1) name = str();
+      else if (f === 3) keys.push(str());
+      else if (f === 5) extent = varint();
+      else if (f === 4) { const e = varint() + i; let v = null;
+        msg(e, (f, w) => { if (f === 1) v = str(); else if (f === 2) { v = new DataView(buf.buffer, buf.byteOffset + i, 4).getFloat32(0, true); i += 4; }
+          else if (f === 3) { v = new DataView(buf.buffer, buf.byteOffset + i, 8).getFloat64(0, true); i += 8; } else if (f === 4 || f === 5) v = varint();
+          else if (f === 6) v = zz(varint()); else if (f === 7) v = !!varint(); else return false; return true; });
+        vals.push(v); }
+      else if (f === 2) { const e = varint() + i, ft = { type: 0, tags: [], cmds: [] };
+        msg(e, (f, w) => { if (f === 2) ft.tags = packed(); else if (f === 3) ft.type = varint(); else if (f === 4) ft.cmds = packed(); else return false; return true; });
+        feats.push(ft); }
+      else return false;
+      return true;
+    });
+    if (name !== want) return true;
+    for (const ft of feats) {
+      const props = {}; for (let j = 0; j + 1 < ft.tags.length; j += 2) props[keys[ft.tags[j]]] = vals[ft.tags[j + 1]];
+      const geom = []; let x = 0, y = 0, cur = null;
+      for (let j = 0; j < ft.cmds.length;) {
+        const c = ft.cmds[j++], id = c & 7, cnt = c >> 3;
+        if (id === 7) { if (cur && cur.length) cur.push(cur[0]); continue; }
+        for (let k = 0; k < cnt; k++) { x += zz(ft.cmds[j++]); y += zz(ft.cmds[j++]); if (id === 1) geom.push(cur = []); cur.push([x, y]); }
+      }
+      out.push({ type: ft.type, props, extent, geom });
+    }
+    return true;
+  });
+  return out;
 }
 // Overpass, tried again while it says it's at capacity (502/503/504/429 come back at once then), for up to 2 minutes
 async function overpass(q) {
