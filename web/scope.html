@@ -2966,7 +2966,7 @@ async function loadAtc() {
 // kyleboas.com's Infinite Flight inbounds tool in the side panel: the airport's arrivals (the live feed's, then the worldwide feed's
 // by filed destination, r[10]) in order of time to go at their ground speed, each coloured by how close it is to the one ahead or
 // behind (10, 30, 60, 120 s). FROM: an arrow pointing the way it is from the airport. Positions are carried on every second.
-function inOk() { return has('atc') || has('inbounds') || has('board'); }   // livescope: its 'board'
+function inOk() { return has('atc') || has('inbounds') || has('board') || has('aircraft'); }   // livescope: its live aircraft
 function inOpen() { const p = $('inp'); return !!p && !p.hidden; }
 const IN_SEP = [[10, 's10', '#fffa9f'], [30, 's30', '#80daeb'], [60, 's60', '#daceca'], [120, 's120', '#8e8e93']];
 let inSet = (() => { try { return { max: '', tab: 'arr', ...JSON.parse(localStorage.getItem(KEY + '-inb')) }; } catch (e) { return { max: '', tab: 'arr' }; } })();
