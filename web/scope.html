@@ -1066,20 +1066,22 @@ function drawProcs(c) {
 
 // airport ground maps from OpenStreetMap (the server fetches an airport the first time it's looked at)
 const ground = new Map();              // ident -> {tw, tl, ap, tm, pp, hp} | 'pending' | 'none'
-const groundAsked = new Map();
-async function loadGround() {
+const groundAsked = new Map(), groundAsking = new Set();
+function loadGround() {
   const ids = [];
   eachScope(() => { if (!L.taxi || view.half >= 4) return; const vn = viewNm() + 3;
     for (const h of [apt, home]) if (h && !ids.includes(h[0]) && gc(view.lat, view.lon, h[5], h[6]) < vn) ids.push(h[0]);
     for (const a of areaAps.values()) if ('LM'.includes(a[8]) && !ids.includes(a[0]) && gc(view.lat, view.lon, a[5], a[6]) < vn) ids.push(a[0]); });
+  // each asked on its own: a map the server doesn't have yet can take a minute (it waits on OpenStreetMap's Overpass)
   for (const id of ids.slice(0, 3)) {
     const g = ground.get(id); if (g && g !== 'pending') continue;
-    if (Date.now() - (groundAsked.get(id) || 0) < 6000) continue;
-    groundAsked.set(id, Date.now());
-    try { const j = await (await fetch('/api/live/ground?id=' + encodeURIComponent(id))).json();
-      if (j.state) { ground.set(id, j.state === 'pending' ? 'pending' : 'none'); if (j.state === 'pending') setGroundNote(); }
-      else { ground.set(id, j); groundGen++; mapKey = ''; setGroundNote(); }
-    } catch (e) {}
+    if (groundAsking.has(id) || Date.now() - (groundAsked.get(id) || 0) < 6000) continue;
+    groundAsked.set(id, Date.now()); groundAsking.add(id);
+    if (!g) { ground.set(id, 'pending'); setGroundNote(); }
+    fetch('/api/live/ground?id=' + encodeURIComponent(id)).then(r => r.json()).then(j => {
+      if (j.state) ground.set(id, j.state === 'pending' ? 'pending' : 'none');
+      else { ground.set(id, j); groundGen++; mapKey = ''; }
+    }).catch(() => {}).finally(() => { groundAsking.delete(id); setGroundNote(); });
   }
 }
 let groundGen = 0;
