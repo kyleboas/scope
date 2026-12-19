@@ -3255,15 +3255,14 @@ function inCs(cs) {
 }
 const inMach = (gs, alt) => gs / (661.47 * Math.sqrt(Math.max(216.65, 288.15 - 0.0019812 * alt) / 288.15));   // ground speed as Mach (no wind)
 // its speed as a controller would say it, estimated from ground speed taken as true airspeed (no wind) in the standard atmosphere:
-// indicated (calibrated) below FL280, Mach at and above
-const IN_MACH_FT = 28000;
+// indicated (calibrated) at every altitude
 function inIas(gs, alt) {
   const m = inMach(gs, alt), h = Math.max(0, alt) * 0.3048;
   const p = h < 11000 ? Math.pow(1 - 2.25577e-5 * h, 5.25588) : 0.22336 * Math.exp(-(h - 11000) / 6341.62);   // pressure / sea level's
   const qc = p * (Math.pow(1 + 0.2 * m * m, 3.5) - 1);                                                         // impact pressure / sea level's
   return 661.47 * Math.sqrt(5 * (Math.pow(qc + 1, 2 / 7) - 1));
 }
-const inSpd = (gs, alt) => !(gs > 30) ? '' : alt >= IN_MACH_FT ? 'M' + inMach(gs, alt).toFixed(2).replace(/^0/, '') : String(Math.round(inIas(gs, alt)));
+const inSpd = (gs, alt) => !(gs > 30) ? '' : String(Math.round(inIas(gs, alt)));
 // departures (the DEPARTURES tab): airborne ones leaving it, out to IN_DEP_NM, nearest (newest) first; their time is how long
 // since they left at their ground speed, so the same colours say how close behind each other they went
 const IN_DEP_NM = 250;
@@ -3415,13 +3414,13 @@ function inRender() {
     p.innerHTML = `<div class="bh"><button class="x" id="inX" aria-label="Close">✕</button>${has('board') ? '<button id="inAll" title="The busiest airports">‹ All airports</button><br>' : ''}<b>${esc(home[0])}</b><br><span class="dim">${esc(home[2])}</span></div><div class="bx"></div>` +
       `<div class="tb"><button data-itab="arr" class="${dep ? '' : 'on'}">ARRIVALS</button><button data-itab="dep" class="${dep ? 'on' : ''}">DEPARTURES</button></div>` +
       `<div class="ctl" title="WITHIN: leave out those farther than this${dep ? ` (${IN_DEP_NM} nm when empty)` : ''}"><span style="flex:1"></span>WITHIN <input data-in="max" inputmode="numeric" placeholder="any" value="${esc(inSet.max)}"> nm</div>` +
-      `<div class="rh"><span>FLIGHT</span><span>TYPE</span><span>${dep ? 'TO' : 'FROM'}</span><span>ALT</span><span title="Indicated airspeed below FL280, Mach at and above, estimated from ground speed with no wind">SPD</span><span>GS</span><span>NM</span><span>${dep ? 'DEST' : 'ETE'}</span></div><div class="il"></div>` +
+      `<div class="rh"><span>FLIGHT</span><span>TYPE</span><span>${dep ? 'TO' : 'FROM'}</span><span>ALT</span><span title="Indicated airspeed, estimated from ground speed with no wind">SPD</span><span>GS</span><span>NM</span><span>${dep ? 'DEST' : 'ETE'}</span></div><div class="il"></div>` +
       `<div class="lg">${IN_SEP.map(([s, , c]) => `<span><i style="background:${c}8c"></i>${s} s</span>`).join('')}<span>apart</span></div>`;
   }
   if (has('board')) inBoard(p); else inLive(p);
   const il = p.querySelector('.il'), top = il.scrollTop, pTop = p.scrollTop, rows = inRows();
   const row = r => `<div class="r ${r.sep}${r.far ? ' far' : ''}${String(sel) === r.id || String(wantSel) === r.id ? ' on' : ''}" data-isel="${esc(r.id)}"` +
-    ` title="${esc(r.cs)}${r.type ? ' ' + esc(r.type) : ''} · ${dep ? 'out' : 'from'} ${String(r.from).padStart(3, '0')}°${dep && r.ete != null ? ` · left ~${inEte(r.ete)} ago` : ''} · ${r.gs} kt GS, ~${r.alt >= IN_MACH_FT ? 'M' + inMach(r.gs, r.alt).toFixed(2) : Math.round(inIas(r.gs, r.alt)) + ' kt IAS'} (no wind) · ${Math.round(r.alt).toLocaleString()} ft${isFinite(r.gap) ? ` · ${Math.round(r.gap)} s from the nearest in sequence` : ''}">` +
+    ` title="${esc(r.cs)}${r.type ? ' ' + esc(r.type) : ''} · ${dep ? 'out' : 'from'} ${String(r.from).padStart(3, '0')}°${dep && r.ete != null ? ` · left ~${inEte(r.ete)} ago` : ''} · ${r.gs} kt GS, ~${Math.round(inIas(r.gs, r.alt))} kt IAS (no wind) · ${Math.round(r.alt).toLocaleString()} ft${isFinite(r.gap) ? ` · ${Math.round(r.gap)} s from the nearest in sequence` : ''}">` +
     `<b>${esc(inCs(r.cs))}</b><span>${esc((r.type || '').slice(0, 4))}</span><span><i class="ar" style="font-style:normal;transform:rotate(${r.from}deg)">↑</i></span><span>${inAlt(r.alt)}</span><span>${inSpd(r.gs, r.alt)}</span><span>${r.gs}</span><span>${r.nm < 100 ? r.nm.toFixed(1) : Math.round(r.nm)}</span><span>${dep ? esc(r.to || '') : inEte(r.ete)}</span></div>`;
   const tx = inTaxi(dep), sch = inSched(rows.concat(tx), dep), more = sch || tx.length;
   const sRow = r => `<div class="s${r.live || r.id ? ' lv' : ''}"${r.live || r.id ? ` data-isel="${esc(r.live || r.id)}"` : ''} title="${esc(r.cs)}${r.sched && r.sched !== r.t ? ' · scheduled ' + bdZ(r.sched) : ''}">`;
