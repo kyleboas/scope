@@ -1448,15 +1448,17 @@ function tagFits(x0, y0, x1, y1, force) {   // say whether to draw this tag (and
   if (x1 <= 0 || y1 <= 0 || x0 >= cv.width || y0 >= cv.height) return false;
   x0 = Math.max(x0, 0); y0 = Math.max(y0, 0); x1 = Math.min(x1, cv.width); y1 = Math.min(y1, cv.height);
   const c0 = Math.floor(x0 / TAG_CELL), c1 = Math.floor(x1 / TAG_CELL), r0 = Math.floor(y0 / TAG_CELL), r1 = Math.floor(y1 / TAG_CELL);
-  let hit = false;
+  // every box it covers is looked at before deciding: stopping at the first ordinary tag let one under a control (or a forced tag)
+  // through or not by which of them was placed first, and the order changes every frame, so it blinked on and off
+  let hit = false, miss = false;
   if (!force || force === 2) for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++)
     for (const b of tagGrid.get(c + ',' + r) || []) if (x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]) {
       if (force === 2) return false;
       if (b[4] === 2) continue;
-      if (!b[4]) { tagMiss++; return tagShow && view.half <= TAG_ALL_NM; }
-      hit = true;
+      if (b[4]) hit = true; else miss = true;
     }
   if (hit) return false;
+  if (miss) { tagMiss++; return tagShow && view.half <= TAG_ALL_NM; }
   const b = [x0, y0, x1, y1, force === 2 ? 2 : force ? 1 : 0];
   for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) { const k = c + ',' + r, l = tagGrid.get(k); if (l) l.push(b); else tagGrid.set(k, [b]); }
   return force === 2 ? tagShow : force || tagShow;
