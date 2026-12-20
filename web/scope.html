@@ -284,7 +284,7 @@
   #inp .ctl { display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; padding:4px 10px 6px; border-bottom:1px solid var(--line); color:var(--dim); font-size:11px; }
   #inp .ctl input { width:3.6ch; background:none; color:var(--fg); border:0; border-bottom:1px solid var(--line); font:13px var(--sans); padding:1px 0; text-align:center; outline:none; }
   #inp .ctl input:focus { border-color:var(--fg2); } #inp .ctl button { padding:2px 6px; font-size:11px; } #inp .ctl button.on { color:var(--fg); background:var(--alt); }
-  #inp .rh, #inp .r { display:grid; grid-template-columns:minmax(0, 1fr) 4.5ch 2.2ch 5.5ch 4ch 3.5ch 4.5ch 5ch; gap:0 6px; padding:2px 10px; white-space:nowrap; }
+  #inp .rh, #inp .r { display:grid; grid-template-columns:minmax(0, 1fr) 4.5ch 2.2ch 5.5ch 3.5ch 4.5ch 5ch; gap:0 6px; padding:2px 10px; white-space:nowrap; }
   #inp .rh { color:var(--dim); padding-top:5px; } #inp .rh > * { font-size:10px; letter-spacing:.06em; } #inp .r > :nth-child(n+3), #inp .rh > :nth-child(n+3) { text-align:right; font-variant-numeric:tabular-nums; }
   #inp .tb { display:flex; gap:2px; padding:2px 8px 4px; } #inp .tb button { flex:1; font-size:12px; } #inp .tb button.on { color:var(--fg); background:var(--alt); }
   #inp .sh, #inp .s { display:grid; grid-template-columns:minmax(0, 1fr) 5.5ch 11ch 5ch; gap:0 6px; padding:2px 10px; white-space:nowrap; } #inp .sh { color:var(--dim); } #inp .sh > * { font-size:10px; letter-spacing:.06em; }
@@ -3254,15 +3254,13 @@ function inCs(cs) {
   return c ? c + m[2].toUpperCase() : cs;
 }
 const inMach = (gs, alt) => gs / (661.47 * Math.sqrt(Math.max(216.65, 288.15 - 0.0019812 * alt) / 288.15));   // ground speed as Mach (no wind)
-// its speed as a controller would say it, estimated from ground speed taken as true airspeed (no wind) in the standard atmosphere:
-// indicated (calibrated) at every altitude
+// its indicated airspeed (shown in a row's hover), estimated from ground speed taken as true airspeed (no wind) in the standard atmosphere
 function inIas(gs, alt) {
   const m = inMach(gs, alt), h = Math.max(0, alt) * 0.3048;
   const p = h < 11000 ? Math.pow(1 - 2.25577e-5 * h, 5.25588) : 0.22336 * Math.exp(-(h - 11000) / 6341.62);   // pressure / sea level's
   const qc = p * (Math.pow(1 + 0.2 * m * m, 3.5) - 1);                                                         // impact pressure / sea level's
   return 661.47 * Math.sqrt(5 * (Math.pow(qc + 1, 2 / 7) - 1));
 }
-const inSpd = (gs, alt) => !(gs > 30) ? '' : String(Math.round(inIas(gs, alt)));
 // departures (the DEPARTURES tab): airborne ones leaving it, out to IN_DEP_NM, nearest (newest) first; their time is how long
 // since they left at their ground speed, so the same colours say how close behind each other they went
 const IN_DEP_NM = 250;
@@ -3414,14 +3412,14 @@ function inRender() {
     p.innerHTML = `<div class="bh"><button class="x" id="inX" aria-label="Close">✕</button>${has('board') ? '<button id="inAll" title="The busiest airports">‹ All airports</button><br>' : ''}<b>${esc(home[0])}</b><br><span class="dim">${esc(home[2])}</span></div><div class="bx"></div>` +
       `<div class="tb"><button data-itab="arr" class="${dep ? '' : 'on'}">ARRIVALS</button><button data-itab="dep" class="${dep ? 'on' : ''}">DEPARTURES</button></div>` +
       `<div class="ctl" title="WITHIN: leave out those farther than this${dep ? ` (${IN_DEP_NM} nm when empty)` : ''}"><span style="flex:1"></span>WITHIN <input data-in="max" inputmode="numeric" placeholder="any" value="${esc(inSet.max)}"> nm</div>` +
-      `<div class="rh"><span>FLIGHT</span><span>TYPE</span><span>${dep ? 'TO' : 'FROM'}</span><span>ALT</span><span title="Indicated airspeed, estimated from ground speed with no wind">SPD</span><span>GS</span><span>NM</span><span>${dep ? 'DEST' : 'ETE'}</span></div><div class="il"></div>` +
+      `<div class="rh"><span>FLIGHT</span><span>TYPE</span><span>${dep ? 'TO' : 'FROM'}</span><span>ALT</span><span>GS</span><span>NM</span><span>${dep ? 'DEST' : 'ETE'}</span></div><div class="il"></div>` +
       `<div class="lg">${IN_SEP.map(([s, , c]) => `<span><i style="background:${c}8c"></i>${s} s</span>`).join('')}<span>apart</span></div>`;
   }
   if (has('board')) inBoard(p); else inLive(p);
   const il = p.querySelector('.il'), top = il.scrollTop, pTop = p.scrollTop, rows = inRows();
   const row = r => `<div class="r ${r.sep}${r.far ? ' far' : ''}${String(sel) === r.id || String(wantSel) === r.id ? ' on' : ''}" data-isel="${esc(r.id)}"` +
     ` title="${esc(r.cs)}${r.type ? ' ' + esc(r.type) : ''} · ${dep ? 'out' : 'from'} ${String(r.from).padStart(3, '0')}°${dep && r.ete != null ? ` · left ~${inEte(r.ete)} ago` : ''} · ${r.gs} kt GS, ~${Math.round(inIas(r.gs, r.alt))} kt IAS (no wind) · ${Math.round(r.alt).toLocaleString()} ft${isFinite(r.gap) ? ` · ${Math.round(r.gap)} s from the nearest in sequence` : ''}">` +
-    `<b>${esc(inCs(r.cs))}</b><span>${esc((r.type || '').slice(0, 4))}</span><span><i class="ar" style="font-style:normal;transform:rotate(${r.from}deg)">↑</i></span><span>${inAlt(r.alt)}</span><span>${inSpd(r.gs, r.alt)}</span><span>${r.gs}</span><span>${r.nm < 100 ? r.nm.toFixed(1) : Math.round(r.nm)}</span><span>${dep ? esc(r.to || '') : inEte(r.ete)}</span></div>`;
+    `<b>${esc(inCs(r.cs))}</b><span>${esc((r.type || '').slice(0, 4))}</span><span><i class="ar" style="font-style:normal;transform:rotate(${r.from}deg)">↑</i></span><span>${inAlt(r.alt)}</span><span>${r.gs}</span><span>${r.nm < 100 ? r.nm.toFixed(1) : Math.round(r.nm)}</span><span>${dep ? esc(r.to || '') : inEte(r.ete)}</span></div>`;
   const tx = inTaxi(dep), sch = inSched(rows.concat(tx), dep), more = sch || tx.length;
   const sRow = r => `<div class="s${r.live || r.id ? ' lv' : ''}"${r.live || r.id ? ` data-isel="${esc(r.live || r.id)}"` : ''} title="${esc(r.cs)}${r.sched && r.sched !== r.t ? ' · scheduled ' + bdZ(r.sched) : ''}">`;
   const taxi = !tx.length ? '' : `<div class="gh">TAXIING ${dep ? 'OUT' : 'IN'} · ${tx.length}</div><div class="sh"><span>FLIGHT</span><span>TYPE</span><span>SPEED</span><span>${dep ? 'DEST' : 'FROM'}</span></div>` +
