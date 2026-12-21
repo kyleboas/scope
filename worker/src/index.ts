@@ -87,7 +87,12 @@ export function scope(make: (env: Env) => Provider): ExportedHandler<Env> {
     if (path === "/api/live/ping") return json({ ok: true });
     if (path === "/api/live") {
       const lat = f("lat"), lon = f("lon"), nm = Math.max(5, Math.min(P.maxNm, f("nm", 60)));
-      return shared(url, P.edge?.traffic, ctx, async () => json(await P!.traffic(c, lat, lon, nm, kw)));
+      if (P.edge?.traffic) return shared(url, P.edge.traffic, ctx, async () => json(await P!.traffic(c, lat, lon, nm, kw)));
+      // not shared at the edge: tagged, so a page that sends back the tag of the answer it has gets only {same} for the
+      // same one (not an ETag: these answers are no-store, which browsers never revalidate)
+      const t = await P.traffic(c, lat, lon, nm, kw), body = typeof t === "string" ? t : JSON.stringify(t ?? null);
+      const tag = (await etag(body)).slice(1, -1);
+      return json(s("tag", 16) === tag ? { same: true } : body, "no-store", 200, { "x-tag": tag });
     }
     if (path === "/api/live/area") return json(await D.area(f("lat"), f("lon"), f("nm", 30)));
     if (path === "/api/live/airport") return json(await D.one(s("id")));

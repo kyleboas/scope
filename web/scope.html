@@ -2295,7 +2295,7 @@ function select(id) {
 }
 let homeInfo = null;
 function setHome(a, fly, half) {
-  home = a; ckSave(a[0]); homeCardShut = false; select(null); procSel = null; flowMem.clear();
+  home = a; ckSave(a); homeCardShut = false; select(null); procSel = null; flowMem.clear();
   if (S) updateFlow(); renderFlt();
   if (!procs.has(a[0])) loadProcs(a[5], a[6], 30, a[0]);
   fetch('/api/live/airport?id=' + encodeURIComponent(a[0])).then(r => r.json()).then(j => { homeInfo = j; mapKey = ''; renderCard(); }).catch(() => {});
@@ -2660,10 +2660,18 @@ const CK = KEY + '-apt', CK_AGE = 365 * 86400;
 const ckChoice = () => { try { return localStorage.getItem(KEY + '-cookies'); } catch (e) { return null; } };
 const ckGet = () => { const m = document.cookie.match(new RegExp('(?:^|; )' + CK.replace(/[^\w-]/g, '\\$&') + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : null; };
 const ckWrite = (v, age) => { document.cookie = `${CK}=${encodeURIComponent(v)}; path=/; max-age=${age}; SameSite=Lax` + (location.protocol === 'https:' ? '; Secure' : ''); };
-function ckSave(id) { if (ckChoice() !== 'no') ckWrite(id, CK_AGE); }
+// with it, in local storage (KEY-aptrow): that airport's name and position, so the page asks for its traffic at once
+// instead of looking the airport up first. No thanks deletes it too
+const APTROW = KEY + '-aptrow';
+function rowSave(a) { try { a ? localStorage.setItem(APTROW, JSON.stringify(a.slice(0, 9))) : localStorage.removeItem(APTROW); } catch (e) {} }
+function rowGet(id) {
+  if (ckChoice() === 'no') return null;
+  try { const a = JSON.parse(localStorage.getItem(APTROW)); return Array.isArray(a) && a.length === 9 && a[0] === id && [a[5], a[6], a[7]].every(Number.isFinite) ? a : null; } catch (e) { return null; }
+}
+function ckSave(a) { if (ckChoice() !== 'no') { ckWrite(a[0], CK_AGE); rowSave(a); } }
 function ckSet(c) {
   try { localStorage.setItem(KEY + '-cookies', c); } catch (e) {}
-  if (c === 'no') ckWrite('', 0); else if (home) ckWrite(home[0], CK_AGE);
+  if (c === 'no') { ckWrite('', 0); rowSave(null); } else if (home) ckSave(home);
   $('ckb').hidden = true; ckPolicy();
 }
 function ckPolicy() {
@@ -2677,9 +2685,9 @@ function ckPolicy() {
     <li>How long: a year from the last time you picked an airport.</li>
     <li>It isn't shared with anyone or used to identify you.</li></ul>
     <h3>Settings kept in your browser</h3>
-    <p>Display settings (map layers, the scope layout, filters, text size and the like) and your answer to the cookie notice are kept in your browser's local storage. They stay on your device and aren't sent to the server.</p>
+    <p>Display settings (map layers, the scope layout, filters, text size and the like), your answer to the cookie notice and, unless you choose No thanks, the name and position of the last airport you picked (so it opens faster) are kept in your browser's local storage. They stay on your device and aren't sent to the server.</p>
     <h3>Your choice</h3>
-    <p>Choose No thanks to delete the cookie and stop it being set; the site then opens on the globe. You can also clear it in your browser's settings at any time.</p>
+    <p>Choose No thanks to delete the cookie and the airport kept with it, and stop them being set; the site then opens on the globe. You can also clear it in your browser's settings at any time.</p>
     <p class="ckst">Now: ${c === 'no' ? 'off (not remembering an airport)' : v ? `remembering <code>${esc(v)}</code>` : 'on, no airport picked yet'}.</p>
     <div class="ckbtns">${c === 'no' ? '<button data-ck="ok">Remember my airport</button>' : '<button data-ck="no">No thanks</button>'}<button class="ok" data-ckx>Close</button></div>`;
 }
@@ -2795,6 +2803,20 @@ async function fetchJson(url, ms = 10000) {
   const ac = new AbortController(), to = setTimeout(() => ac.abort(), ms); inflight.add(ac);
   try { return await (await fetch(url, { signal: ac.signal })).json(); } finally { clearTimeout(to); inflight.delete(ac); }
 }
+// an area's traffic, asked every few seconds but new less often: a server that tags its answers (x-tag) is sent the last
+// one's tag, and says just {same: true} when nothing changed; the last answer is then read again. In memory only, one minute
+const liveLast = new Map();            // url -> {tag, text, t}
+async function fetchLive(url) {
+  const was = liveLast.get(url), ac = new AbortController(), to = setTimeout(() => ac.abort(), 10000); inflight.add(ac);
+  try {
+    const r = await fetch(url + (was ? '&tag=' + was.tag : ''), { signal: ac.signal }), text = await r.text(), tag = r.headers.get('x-tag'), now = Date.now();
+    for (const [k, v] of liveLast) if (now - v.t > 60000) liveLast.delete(k);
+    const j = JSON.parse(text);
+    if (j.same && was) { was.t = now; liveLast.set(url, was); return JSON.parse(was.text); }
+    if (tag) liveLast.set(url, { tag, text, t: now }); else liveLast.delete(url);
+    return j;
+  } finally { clearTimeout(to); inflight.delete(ac); }
+}
 // back to the page (its tab shown again, the computer woken, the network back): the traffic it has is minutes old and the
 // aircraft were drifting on along their last tracks, so it's asked for again now. A request sent before it went away
 // (a background tab's timers are slowed or frozen, and one sent just before sleep may never answer) is dropped, not
@@ -2846,7 +2868,7 @@ async function poll() {
     const more = eachScope(o => o !== scopes[0] && viewNm() <= MAX_LIVE_NM * 1.05 && gc(view.lat, view.lon, la0, lo0) + viewNm() > nm0
       ? [view.lat, view.lon, Math.max(10, Math.min(250, viewNm() * 1.05))] : null).filter(Boolean);
     if (aroundHome && selAt && gc(selAt[0], selAt[1], la0, lo0) > nm0 - 30) more.push([selAt[0], selAt[1], 60]);
-    const live = (la, lo, n) => fetchJson(`/api/live?${srvQ()}${liveGrid(la, lo, n)}`);
+    const live = (la, lo, n) => fetchLive(`/api/live?${srvQ()}${liveGrid(la, lo, n)}`);
     const [s, ...ex] = await Promise.all([live(la0, lo0, nm0), ...more.map(m => live(...m).catch(() => null))]);
     s.areas = [[la0, lo0, nm0]];
     if (s.ok) for (const [i, x] of ex.entries()) { if (!x || !x.ok) continue; s.areas.push(more[i]);
@@ -4179,8 +4201,8 @@ function bdChart() {
   const majorP = geo('major').then(j => { MAJOR = j; mapKey = ''; }).catch(() => {});
   if (want) {   // the airport to open on comes from a search (a few hundred bytes), not major.json (about 170 kB), so the first poll goes out sooner
     const id = want[0].toUpperCase();
-    let a = null;
-    try { const l = await (await fetch('/api/live/search?q=' + encodeURIComponent(id))).json(); a = l.find(x => x[0] === id || x[1] === id) || l[0]; } catch (e) {}
+    let a = rowGet(id);                    // the one picked last: known already
+    if (!a) try { const l = await (await fetch('/api/live/search?q=' + encodeURIComponent(id))).json(); a = l.find(x => x[0] === id || x[1] === id) || l[0]; } catch (e) {}
     if (!a) { await majorP; a = MAJOR.find(x => x[0] === id || x[1] === id); }
     if (a) setHome(a, true, want[1] ? +want[1] : 40);
     schedule(0);
