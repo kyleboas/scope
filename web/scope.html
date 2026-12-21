@@ -746,7 +746,7 @@ function centerOpen(x, y, area) {
     (has('atc') ? (cs.length ? cs.map(c => c.fs.map(f => `<div class="wm">${esc(f.user || 'controller')}<span style="color:var(--dim)">${since(f.since)}</span></div>`).join('') +
         `<div class="wm"><a href="#" data-ctrlist="${esc(c.key)}">${esc(c.key)} in the ATC list →</a></div>`).join('')
       : `<div class="wm" style="color:var(--dim)">No controller on duty here on ${esc(srvName())}.</div>`) : '') + '</div>';
-  wxSel = null; ctrPop = [x, y, area]; m.hidden = false; m.scrollTop = 0;
+  wxSel = null; ctrPop = [x, y, area]; m.hidden = false; m.scrollTop = 0; loadWorld();   // (its count, when there's no snapshot yet or an old one)
   const b = m.getBoundingClientRect();
   m.style.left = Math.max(4, Math.min(x + 8, innerWidth - b.width - 4)) + 'px';
   m.style.top = Math.max(4, Math.min(y + 8, innerHeight - b.height - 4)) + 'px';
@@ -754,7 +754,8 @@ function centerOpen(x, y, area) {
 // the ATC list, opened on a Center (its traffic listed)
 function centerInList(key) {
   const p = $('atcp'); p.hidden = false; $('atcBtn').classList.add('on'); $('tlp').hidden = true; atcOpenAp = 'ctr:' + key;
-  if (!WORLD) { worldFetchT = 0; loadWorld(); }
+  if (!WORLD) worldFetchT = 0;
+  loadWorld();
   atcPanel(); const r = p.querySelector(`[data-ctr="${CSS.escape(key)}"]`); if (r) r.scrollIntoView({ block: 'start' });
 }
 $('wxpop').addEventListener('click', e => { const a = e.target.closest('[data-ctrlist]'); if (!a) return; e.preventDefault(); wxClose(); centerInList(a.dataset.ctrlist); });
@@ -1578,20 +1579,26 @@ let WORLD = null, WORLD_ERR = '', worldGen = 0, worldFetchT = 0;
 const worldPts = () => (WORLD && cur.wc && cur.wc.w === WORLD ? cur.wc.pts : []);   // this scope's (none once WORLD is dropped)
 function worldShown() { return L.world && !RP && viewNm() > MAX_LIVE_NM * 1.05; }
 // zoomed in, live: the live feed has nothing out over the oceans, so the estimated rings are drawn there too
-function estShown() { return has('world') && L.world && L.est && !RP; }
+// (a site with 'flight' has no estimates, nor the layer's switch: nothing of the snapshot shows zoomed in)
+function estShown() { return has('world') && !has('flight') && L.world && L.est && !RP; }
 function worldDrawn() { return worldShown() || estShown(); }
+// a Center's traffic (its popup, or the ATC list opened on it) is counted from the snapshot
+const ctrOpen = () => !!ctrPop || (!$('atcp').hidden && String(atcOpenAp).startsWith('ctr:'));
+let worldBack = false;                 // the snapshot is being asked for again after a while without need of it: its age isn't trouble with the feed
 async function loadWorld() {
   if (!has('world') || RP) return;
-  if (!(eachScope(worldDrawn).some(Boolean) || inOpen()) || Date.now() - worldFetchT < WORLD_MS) return;   // the inbounds panel needs it for arrivals past the live feed
+  if (!(eachScope(worldDrawn).some(Boolean) || inOpen() || ctrOpen()) || Date.now() - worldFetchT < WORLD_MS) return;   // the inbounds panel needs it for arrivals past the live feed
   // the snapshot says how often its source makes a new one (90 s or 15 min livescope, 15 s infinitescope): none is asked
   // for before the one we have is that old. The server answers an unchanged one with a 304 (an ETag), so asking is cheap
   const age = WORLD && WORLD.ok && WORLD.every ? Date.now() / 1000 - WORLD.t : -1;
   if (age >= 0 && age < WORLD.every) return;
+  worldBack = Date.now() - worldFetchT > 2 * WORLD_MS;
   worldFetchT = Date.now();
   try { const j = await fetchJson(`/api/live/world?${srvQ()}`, 20000); WORLD_ERR = j.err || '';
     if (j.ok && WORLD && WORLD.ok && j.t === WORLD.t && j.every === WORLD.every && j.src === WORLD.src) return;   // the same snapshot: nothing to redo
-    if (j.ok) { WORLD = j; worldGen++; mapKey = ''; if (String(atcOpenAp).startsWith('ctr:')) atcPanel(); } else worldFetchT = Date.now() - 25000; }
+    if (j.ok) { WORLD = j; worldGen++; mapKey = ''; if (String(atcOpenAp).startsWith('ctr:')) atcPanel(); if (ctrPop) centerOpen(...ctrPop); } else worldFetchT = Date.now() - 25000; }
   catch (e) { if (worldFetchT) worldFetchT = Date.now() - 25000; }   // (resume() dropped it: asked again with the next poll)
+  finally { worldBack = false; }
 }
 let worldHover = null;                 // the worldwide dot under the mouse: {r: record, p: [lat, lon]}
 function drawWorld() {
@@ -2064,9 +2071,8 @@ function resize() {
   // only when the size changed: setting a canvas's size clears it, even to the same size, and the page shows that blank frame
   // (a blink every few seconds: the header is measured again, and this called, whenever one of its buttons changes)
   for (const s of scopes) { const r = s.el.getBoundingClientRect(), w = Math.round(r.width * dpr()), h = Math.round(r.height * dpr());
-    if (s.cv.width !== w || s.cv.height !== h) { s.cv.width = s.map.width = w; s.cv.height = s.map.height = h; } }
+    if (s.cv.width !== w || s.cv.height !== h) { s.cv.width = s.map.width = w; s.cv.height = s.map.height = h; mapKey = ''; } }   // (its map is cleared too: drawn again)
   document.body.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
-  mapKey = '';
 }
 window.addEventListener('resize', resize);
 
@@ -2303,7 +2309,7 @@ function updateSide() {
   b.classList.toggle('noApt', !home); b.classList.toggle('noCard', $('card').style.display === 'none');
   b.classList.toggle('sideShut', !!home && homeCardShut && !sel);   // the airport card closed with ✕: no side panel (the Info button reopens it on phones)
   if (!home && !sel) b.classList.remove('listOpen');
-  metarHead(); $('listBtn').textContent = home ? home[0] : 'Info'; $('listBtn').title = home ? `${home[0]} information (the airport's card)` : '';
+  metarHead(); const lt = home ? home[0] : 'Info'; if ($('listBtn').textContent !== lt) $('listBtn').textContent = lt; $('listBtn').title = home ? `${home[0]} information (the airport's card)` : '';
   $('listBtn').classList.toggle('on', small.matches ? b.classList.contains('listOpen') : !!home && !homeCardShut && !sel);
   if (b.className !== was) resize();
 }
@@ -2459,8 +2465,9 @@ function lwGo(id, focus, fq) {
   lwShow(); if (home && !sel) renderCard();
 }
 function lwShow() {
-  const b = $('lwBtn'), on = lwOpen(); b.hidden = !on;
-  if (on) b.textContent = `LiveATC ${lwId}${lwFq ? ' ' + lwFq : ''} ✕`;
+  const b = $('lwBtn'), on = lwOpen(), tx = `LiveATC ${lwId}${lwFq ? ' ' + lwFq : ''} ✕`;
+  if (b.hidden === on) b.hidden = !on;           // only when it changes: any write, even of the same value, has the header measured again
+  if (on) { if (b.textContent !== tx) b.textContent = tx; }
   else if (lw) { lw = null; lwId = ''; lwFq = ''; if (home && !sel) renderCard(); }
 }
 $('lwBtn').onclick = () => { try { lw.close(); } catch (e) {} lwShow(); };
@@ -2471,13 +2478,18 @@ const atisAsked = new Map();
 function loadAtis() {
   if (!has('atis') || !home) return;
   const id = home[0], ak = srv + id, d = atis.get(ak);
-  if ((!d || Date.now() - d.t > 120000) && Date.now() - (atisAsked.get(id) || 0) > 30000) {
+  if ((!d || d.partial || Date.now() - d.t > 120000) && Date.now() - (atisAsked.get(id) || 0) > 30000) {
     atisAsked.set(id, Date.now());
-    fetch(`/api/live/atis?${srvQ()}id=` + encodeURIComponent(id)).then(r => r.json()).then(j => {
+    const url = q => `/api/live/atis?${srvQ()}${q}id=` + encodeURIComponent(id), full = url('');
+    const got = j => {
       const old = atis.get(ak); j.t = Date.now(); atis.set(ak, j);
       if (!old || JSON.stringify(old.atis) !== JSON.stringify(j.atis)) mapKey = '';
-      if (!old || JSON.stringify([old.atis, old.metar]) !== JSON.stringify([j.atis, j.metar])) if (home && home[0] === id) { if (!sel) renderCard(); else updateSide(); }
-    }).catch(() => {});
+      if (!old || JSON.stringify([old.atis, old.metar, old.partial]) !== JSON.stringify([j.atis, j.metar, j.partial])) if (home && home[0] === id) { if (!sel) renderCard(); else updateSide(); }
+      return j;
+    };
+    // the first time, on a site with its own ATIS (servers): that at once if the real weather is slow (partial), then all of it
+    const ask = u => fetch(u).then(r => r.json()).then(got);
+    ask(!d && has('servers') ? url('fast=1&') : full).then(j => j.partial && ask(full)).catch(() => {});
   }
 }
 // the picked airport's latest METAR in the header, after its button
@@ -2500,8 +2512,9 @@ function atisCard() {
   if (u) { const rows = [['Landing', [...u.arr.keys()].map(k => k + (u.arr.get(k).size ? ' (' + [...u.arr.get(k)].join(', ') + ')' : ''))], ['Departing', [...u.dep]]].filter(([, v]) => v.length);
     if (rows.length) h += `<div class="atis use"><i>Active runways</i><div class="rw">${rows.map(([w, v]) => `<span>${w}</span><b>${esc(v.join('  '))}</b>`).join('')}</div></div>`; }
   if (d.metar && d.metar.raw) h += `<div class="atis"><i class="split">Weather${d.metar.cat ? ` <span class="m">${esc(d.metar.cat)}</span>` : ''}</i><div class="raw">${esc(d.metar.raw)}</div></div>`;
+  if (d.partial) h += '<div class="atis"><i>Weather</i><span class="dim">loading…</span></div>';
   for (const x of xs) h += `<div class="atis"><i>${own.length && real(x) ? 'Real-world ' + (kind[x.type.slice(5)] ?? '').toLowerCase() : kind[real(x) ? x.type.slice(5) : x.type] ?? ''}ATIS${stamp(x)}</i><div class="raw">${esc(x.text)}</div></div>`;
-  if (!xs.length) h += `<div class="atis"><span class="dim">${has('servers') || SITE.network ? `No ATIS open here on ${esc(srvName())}.` : home[4] === 'US' ? 'No D-ATIS published for this airport.' : 'ATIS text is only available for US airports (FAA D-ATIS).'}</span></div>`;
+  if (!xs.length && !d.partial) h += `<div class="atis"><span class="dim">${has('servers') || SITE.network ? `No ATIS open here on ${esc(srvName())}.` : home[4] === 'US' ? 'No D-ATIS published for this airport.' : 'ATIS text is only available for US airports (FAA D-ATIS).'}</span></div>`;
   return h;
 }
 function procCard() {
@@ -2823,7 +2836,7 @@ async function poll() {
   const worldOnly = !RP && has('world') && WORLD && WORLD.ok && !sel && !wantSel && !aroundHome && eachScope(worldShown).every(Boolean);
   if (RP) { loadRoutes(); loadGround(); setGroundNote(); }
   else if (worldOnly) { S = { ok: true, t: Date.now() / 1000, src: S && S.src, srv: S && S.srv, aircraft: [] };
-    ingest(); loadWorld(); loadBoats(); loadWx(); loadRadar(); loadAtc(); }
+    loadWorld(); ingest(); loadBoats(); loadWx(); loadRadar(); loadAtc(); }
   else { // the layers that don't need the new traffic are asked now, not after it: a slow traffic answer doesn't hold them up
     loadWorld(); loadBoats(); loadWx(); loadRadar(); loadGround(); setGroundNote(); loadAtis(); loadAtc();
   try {
@@ -3068,7 +3081,7 @@ function ingest() {
   // the header says nothing while the feed is fine; only its errors show there
   $('status').innerHTML = S.ok ? '' : `<span class="bad">${esc(ERRS[S.err] || S.err || 'feed down, retrying')}</span>`;
   // zoomed out on an old worldwide picture (the server kept its last one while OpenSky refuses): say how old
-  const wAge = WORLD && WORLD.ok && worldShown() ? Date.now() / 1000 - WORLD.t : 0;
+  const wAge = WORLD && WORLD.ok && worldShown() && !worldBack ? Date.now() / 1000 - WORLD.t : 0;
   if (wAge && wAge > 2 * WORLD.every + 60) $('status').innerHTML += `${S.ok ? '' : ' · '}<span class="bad">worldwide picture ${wAge < 5400 ? Math.round(wAge / 60) + ' min' : Math.round(wAge / 3600) + ' h'} old${WORLD_ERR ? ' (' + esc(WORLD_ERR) + ')' : ''}</span>`;
   if (sel) renderCard();
 }
@@ -3133,7 +3146,7 @@ function atcInit() {
       if (cac) { const r = (centerTraffic(c) || []).find(x => String(x.id) === cac.dataset.cac); if (!r) return;
         ctrHi = c.area; view.lat = r.lat; view.lon = r.lon; wantSel = r.id; wantAt = { id: r.id, lat: r.lat, lon: r.lon }; viewChanged(true); return; }
       const k = 'ctr:' + c.key; atcOpenAp = atcOpenAp === k ? null : k;
-      if (atcOpenAp && !WORLD) { worldFetchT = 0; loadWorld(); }
+      if (atcOpenAp) { if (!WORLD) worldFetchT = 0; loadWorld(); }
       atcPanel(); return;
     }
     const gin = e.target.closest('[data-gin]'), go = gin || e.target.closest('[data-go]'), ac = e.target.closest('[data-ac]'), row = e.target.closest('[data-ap]');
