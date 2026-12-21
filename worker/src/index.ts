@@ -24,7 +24,8 @@ export interface Ctx {
   data: Data;
 }
 
-type Kw = { server?: string };
+/** fast (ATIS only): the page takes a first answer without the slow parts, marked `partial`, and asks again for all of it */
+type Kw = { server?: string; fast?: boolean };
 type Q = (k: string, n?: number) => string;
 
 export interface Provider {
@@ -95,7 +96,7 @@ export function scope(make: (env: Env) => Provider): ExportedHandler<Env> {
     // Overpass doesn't answer Cloudflare (521/522), so the page asks it itself and keeps the map (see web/scope.html)
     if (path === "/api/live/ground") return json({ state: "browser" });
     if (path === "/api/live/charts") return json(await D.charts(s("id")));
-    if (path === "/api/live/atis" && P.atis) return json(await P.atis(c, s("id"), kw));
+    if (path === "/api/live/atis" && P.atis) return json(await P.atis(c, s("id"), { ...kw, fast: s("fast", 1) === "1" }));
     if (path === "/api/live/world" && P.world) {
       // the page asks every half minute but the picture changes less often: a 304 when it hasn't
       const r = await shared(url, P.edge?.world, ctx, async () => {
