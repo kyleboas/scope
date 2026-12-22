@@ -62,7 +62,7 @@ def etag_of(body):
     tag = '"%s"' % hashlib.sha1(body).hexdigest()[:16]
     with ETAG_LOCK:
         ETAGS[id(body)] = (body, tag)
-        while len(ETAGS) > 8:
+        while len(ETAGS) > 64:
             ETAGS.popitem(last=False)
     return tag
 
@@ -264,7 +264,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def send(self, code, body, ctype="application/json", gz=None, cache="no-store", etag=None):
+    def send(self, code, body, ctype="application/json", gz=None, cache="no-store", etag=None, tag=None):
         if isinstance(body, (dict, list)):
             body = json.dumps(body, separators=(",", ":")).encode()
         elif isinstance(body, str):
@@ -281,6 +281,8 @@ class Handler(BaseHTTPRequestHandler):
         if etag:
             self.send_header("ETag", etag)
             self.send_header("Vary", "Accept-Encoding")
+        if tag:
+            self.send_header("X-Tag", tag)
         self.end_headers()
         self.wfile.write(body)
 
@@ -334,7 +336,11 @@ class Handler(BaseHTTPRequestHandler):
         kw = {"server": s("srv", 10)} if "servers" in P.get("features", []) else {}   # sites with several servers (infinitescope)
         if path == "/api/live":
             body, gz = encoded(P["traffic"].get(f("lat"), f("lon"), max(5.0, min(P["max_nm"], f("nm", 60))), **kw))
-            return self.send(200, body, gz=gz, cache=f"public, max-age=0, s-maxage={EDGE_S['traffic']}")
+            # tagged: a page that sends back the tag of the answer it has gets only {same} while nothing changed
+            tag, cache = etag_of(body).strip('"'), f"public, max-age=0, s-maxage={EDGE_S['traffic']}"
+            if s("tag", 16) == tag:
+                return self.send(200, {"same": True}, cache=cache, tag=tag)
+            return self.send(200, body, gz=gz, cache=cache, tag=tag)
         if path == "/api/live/area":
             return self.send(200, AIRPORTS.area(f("lat"), f("lon"), f("nm", 30)))
         if path == "/api/live/airport":
