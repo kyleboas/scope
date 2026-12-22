@@ -59,7 +59,9 @@ async function shared(url: URL, s: number | undefined, ctx: ExecutionContext, ma
   if (!s) return make();
   const key = new Request(url.toString());
   const hit = await caches.default.match(key);
-  if (hit) return hit;
+  // the cache's own max-age must not reach the browser (Cloudflare's Browser Cache TTL can even make it hours): it would answer
+  // the page's next polls with this same answer itself
+  if (hit) return new Response(hit.body, { status: hit.status, headers: { ...Object.fromEntries(hit.headers), "cache-control": "no-store" } });
   const r = await make();
   const keep = r.clone();
   keep.headers.set("cache-control", `public, max-age=${s}`);
@@ -87,12 +89,17 @@ export function scope(make: (env: Env) => Provider): ExportedHandler<Env> {
     if (path === "/api/live/ping") return json({ ok: true });
     if (path === "/api/live") {
       const lat = f("lat"), lon = f("lon"), nm = Math.max(5, Math.min(P.maxNm, f("nm", 60)));
-      if (P.edge?.traffic) return shared(url, P.edge.traffic, ctx, async () => json(await P!.traffic(c, lat, lon, nm, kw)));
-      // not shared at the edge: tagged, so a page that sends back the tag of the answer it has gets only {same} for the
-      // same one (not an ETag: these answers are no-store, which browsers never revalidate)
-      const t = await P.traffic(c, lat, lon, nm, kw), body = typeof t === "string" ? t : JSON.stringify(t ?? null);
-      const tag = (await etag(body)).slice(1, -1);
-      return json(s("tag", 16) === tag ? { same: true } : body, "no-store", 200, { "x-tag": tag });
+      // tagged, so a page that sends back the tag of the answer it has gets only {same} for the same one (not an ETag:
+      // these answers are no-store, which browsers never revalidate). Shared at the edge without the page's tag
+      const key = new URL(url); key.searchParams.delete("tag");
+      const r = await shared(key, P.edge?.traffic, ctx, async () => {
+        const t = await P!.traffic(c, lat, lon, nm, kw), body = typeof t === "string" ? t : JSON.stringify(t ?? null);
+        return json(body, "no-store", 200, { "x-tag": (await etag(body)).slice(1, -1) });
+      });
+      const tag = r.headers.get("x-tag");
+      if (!tag || s("tag", 16) !== tag) return r;
+      ctx.waitUntil(r.body?.cancel() ?? Promise.resolve());
+      return json({ same: true }, "no-store", 200, { "x-tag": tag });
     }
     if (path === "/api/live/area") return json(await D.area(f("lat"), f("lon"), f("nm", 30)));
     if (path === "/api/live/airport") return json(await D.one(s("id")));

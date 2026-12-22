@@ -1596,6 +1596,7 @@ async function loadWorld() {
   worldFetchT = Date.now();
   try { const j = await fetchJson(`/api/live/world?${srvQ()}`, 20000); WORLD_ERR = j.err || '';
     if (j.ok && WORLD && WORLD.ok && j.t === WORLD.t && j.every === WORLD.every && j.src === WORLD.src) return;   // the same snapshot: nothing to redo
+    if (j.ok && WORLD && WORLD.ok && j.src === WORLD.src && j.t < WORLD.t && WORLD.t - j.t < 60) return;   // one behind it (see fetchLive)
     if (j.ok) { WORLD = j; worldGen++; mapKey = ''; if (String(atcOpenAp).startsWith('ctr:')) atcPanel(); if (ctrPop) centerOpen(...ctrPop); } else worldFetchT = Date.now() - 25000; }
   catch (e) { if (worldFetchT) worldFetchT = Date.now() - 25000; }   // (resume() dropped it: asked again with the next poll)
   finally { worldBack = false; }
@@ -2487,9 +2488,9 @@ function loadAtis() {
       if (!old || JSON.stringify([old.atis, old.metar, old.partial]) !== JSON.stringify([j.atis, j.metar, j.partial])) if (home && home[0] === id) { if (!sel) renderCard(); else updateSide(); }
       return j;
     };
-    // the first time, on a site with its own ATIS (servers): that at once if the real weather is slow (partial), then all of it
+    // the first time, on a site with its own ATIS (a network's or the game's): that at once if the real weather is slow (partial), then all of it
     const ask = u => fetch(u).then(r => r.json()).then(got);
-    ask(!d && has('servers') ? url('fast=1&') : full).then(j => j.partial && ask(full)).catch(() => {});
+    ask(!d && has('atc') ? url('fast=1&') : full).then(j => j.partial && ask(full)).catch(() => {});
   }
 }
 // the picked airport's latest METAR in the header, after its button
@@ -2805,15 +2806,18 @@ async function fetchJson(url, ms = 10000) {
 }
 // an area's traffic, asked every few seconds but new less often: a server that tags its answers (x-tag) is sent the last
 // one's tag, and says just {same: true} when nothing changed; the last answer is then read again. In memory only, one minute
-const liveLast = new Map();            // url -> {tag, text, t}
+const liveLast = new Map();            // url -> {tag, text, t, at: the data's own time}
 async function fetchLive(url) {
-  const was = liveLast.get(url), ac = new AbortController(), to = setTimeout(() => ac.abort(), 10000); inflight.add(ac);
+  const kept = liveLast.get(url), was = kept && Date.now() - kept.t < 60000 ? kept : null, ac = new AbortController(), to = setTimeout(() => ac.abort(), 10000); inflight.add(ac);
   try {
     const r = await fetch(url + (was ? '&tag=' + was.tag : ''), { signal: ac.signal }), text = await r.text(), tag = r.headers.get('x-tag'), now = Date.now();
     for (const [k, v] of liveLast) if (now - v.t > 60000) liveLast.delete(k);
     const j = JSON.parse(text);
     if (j.same && was) { was.t = now; liveLast.set(url, was); return JSON.parse(was.text); }
-    if (tag) liveLast.set(url, { tag, text, t: now }); else liveLast.delete(url);
+    // a site on several Cloudflare machines, each with its own copy of the feed: one behind the answer the page has is left out,
+    // so nothing flies backwards (for a minute at most)
+    if (was && j.ok && j.t < was.at) return JSON.parse(was.text);
+    if (tag && j.ok) liveLast.set(url, { tag, text, t: now, at: j.t }); else liveLast.delete(url);
     return j;
   } finally { clearTimeout(to); inflight.delete(ac); }
 }
