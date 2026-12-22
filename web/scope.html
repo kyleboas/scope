@@ -2950,6 +2950,7 @@ function routeFits(a, r) {
   const [, ola, olo, , dla, dlo] = r; if (ola == null || dla == null) return false;
   const dO = gc(a.lat, a.lon, ola, olo), dD = gc(a.lat, a.lon, dla, dlo), tot = gc(ola, olo, dla, dlo);
   if (dO + dD > tot * 1.3 + 80) return false;
+  if (!a.ground && COAST_S && (tooHigh(a.alt, dD) || a.alt > 9000 + 700 * dO)) return false;
   if (tot > 150 && dO < dD && dO < 120 && a.vs < -500) return false;
   if (tot > 150 && dD < dO && dD < 120 && a.vs > 500) return false;
   return true;
@@ -2978,9 +2979,26 @@ async function loadRoutes() {
     updateFlow(); if (sel) renderCard();
   } catch (e) {}
 }
+// on sites with a real feed (coast_s), whose routes are looked up by callsign and so can be another day's: an aircraft this high
+// (ft) this near (nm) isn't landing there, it's passing over
+const tooHigh = (alt, nm) => alt > 9000 + 400 * nm;
+// ... and one coming down the last 12 nm to one of the picked airport's runways, lined up with it, is arriving whatever its route says
+function onFinal(a) {
+  if (!COAST_S || !home || a.ground || !(a.vs < -200) || !homeInfo || homeInfo[0] !== home[0]) return false;
+  for (const w of homeInfo[9] || []) for (const [la, lo, la2, lo2] of [[w[2], w[3], w[4], w[5]], [w[4], w[5], w[2], w[3]]]) {
+    const d = gc(a.lat, a.lon, la, lo); if (!(d < 12) || a.alt - (homeInfo[7] || 0) > 1000 + 400 * d) continue;
+    const course = brg(la, lo, la2, lo2), off = (x, y) => ((x - y) % 360 + 540) % 360 - 180;
+    if (Math.abs(off(a.hdg, course)) > 20) continue;
+    const b = off(brg(a.lat, a.lon, la, lo), course) * D2R;                       // to the threshold, off the runway's line
+    if (Math.cos(b) > 0 && Math.abs(Math.sin(b)) * d < 0.3 + 0.04 * d) return true;
+  }
+  return false;
+}
 function guessFlow(a) {
   if (a.ground) return gc(a.lat, a.lon, home[5], home[6]) < 4 ? 'gnd' : '';
-  return routeFlow(a) || endsFlow(a);
+  if (onFinal(a)) return 'arr';
+  const f = routeFlow(a) || endsFlow(a);
+  return f === 'arr' && COAST_S && tooHigh(a.alt, gc(a.lat, a.lon, home[5], home[6])) ? 'x' : f;
 }
 // no route of its own (not asked yet, or farther out than they're asked for): the worldwide feed's origin and destination
 // for it (r[9], r[10]: livescope's filed or known routes, infinitescope's filed plans), so no arrival here is left out
@@ -3347,7 +3365,7 @@ function inRows(dep = inSet.tab === 'dep') {
   for (const o of ATC_APS || []) if (o.icao === id) for (const r of o.inbound) types.set(String(r.id), r.type);
   if (S && !RP) for (const a of S.aircraft) {
     // its route as it fits now (a route that no longer fits drops it at once, not 2 min later); with none yet, as last seen
-    const f = routeOf(a) ? routeFlow(a) : flowOf(a);
+    const f = onFinal(a) ? 'arr' : routeOf(a) ? routeFlow(a) : flowOf(a);
     if (a.ground || f !== want) continue;
     const [la, lo] = pos(a), rt = routeOf(a);
     if (!inHeads(dep, la, lo, a.hdg)) continue;
@@ -3356,7 +3374,7 @@ function inRows(dep = inSet.tab === 'dep') {
   const live = new Set(S && !RP ? S.aircraft.map(a => String(a.id)) : []);   // the live feed's own (on the ground too): not again from the worldwide one
   if (WORLD && WORLD.ac && !RP) for (const r of WORLD.ac) {
     const k = String(r[0]); if (r[8] || live.has(k) || worldFlow(r) !== want) continue;
-    const [la, lo] = inCarry(r); if (!inHeads(dep, la, lo, r[3])) continue;
+    const [la, lo] = inCarry(r); if (!inHeads(dep, la, lo, r[3]) || (!dep && COAST_S && tooHigh(r[5] * 100, gc(la, lo, home[5], home[6])))) continue;
     rows.set(k, { id: k, cs: r[7], type: types.get(k) || '', lat: la, lon: lo, gs: r[4], alt: r[5] * 100, far: true, to: r[10] || '' });
   }
   const max = parseFloat(inSet.max), lim = isFinite(max) && max > 0 ? max : dep ? IN_DEP_NM : Infinity, out = [];
