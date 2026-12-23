@@ -39,6 +39,10 @@ The page's map files (coastlines, borders, centers, airspace, the airport list) 
 (`immutable`): returning visitors download none of them, and Cloudflare caches `.bin` by default. The JSON stays at
 `/live/*.json` for anything else that reads it (livescope's iOS app reads `major.json`).
 
+**Play current map** (⋯ menu in the header; on with KSFO picked) opens [playscope](https://playscope.kyleboas.com) in a new
+tab with the aircraft on the map within 60 nm of KSFO as they are (live, or a replay at the moment shown), with their routes
+where known. Each starts where it was; you pick the frequencies to work there.
+
 ## Cloudflare Workers
 
 A site can also run as a Cloudflare Worker, with no server of its own. `tools/build_site.py` writes what
