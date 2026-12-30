@@ -1,0 +1,36 @@
+# Each scope site on Cloudflare Workers (vatscope, infinitescope, livescope, ...) clones scope when it builds, so a change
+# here reaches a site only when that site is rebuilt. On every push to main, this starts each site's Workers Build through
+# its deploy hook (Worker > Settings > Builds > Deploy Hooks, branch main), kept as a repo secret DEPLOY_HOOK_<SITE>.
+# A site with no secret yet is skipped.
+name: Rebuild sites
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "LICENSE"]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Start each site's build
+        env:
+          VATSCOPE: ${{ secrets.DEPLOY_HOOK_VATSCOPE }}
+          INFINITESCOPE: ${{ secrets.DEPLOY_HOOK_INFINITESCOPE }}
+          LIVESCOPE: ${{ secrets.DEPLOY_HOOK_LIVESCOPE }}
+          HUBSCOPE: ${{ secrets.DEPLOY_HOOK_HUBSCOPE }}
+          PLAYSCOPE: ${{ secrets.DEPLOY_HOOK_PLAYSCOPE }}
+        run: |
+          fail=0
+          for site in VATSCOPE INFINITESCOPE LIVESCOPE HUBSCOPE PLAYSCOPE; do
+            url="${!site}"
+            if [ -z "$url" ]; then echo "$site: no deploy hook, skipped"; continue; fi
+            code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST --max-time 30 "$url") || code=000
+            echo "$site: $code"
+            [ "$code" = 200 ] || fail=1
+          done
+          exit $fail
