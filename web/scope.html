@@ -1390,7 +1390,10 @@ function newReport(o, a) {             // a replaces o (same aircraft, a later r
     ? Math.max(-MAX_TURN, Math.min(MAX_TURN, (((a.hdg - o.hdg + 540) % 360) - 180) / gap)) : 0;
   const nm = { rate, ets, from: null, fromRate: 0, t0: t, T: SITE.report_jitter ? Math.max(2, Math.min(20, gap)) : Math.max(2, Math.min(10, gap * .8)) };
   motion.set(a.id, nm);
-  const q = deadReckon(a, t); if (gc(was[0], was[1], q[0], q[1]) > 3) return;   // too far off: jump
+  // too far off: jump, its trail with it (the old one would stay behind where it was). Back to the page, a report from before
+  // then is replaced: what it drifted off by meanwhile is no path it flew, so it isn't slid over but jumps too
+  const q = deadReckon(a, t), off = gc(was[0], was[1], q[0], q[1]);
+  if (off > 3 || (!RP && o.ts < backT && off > .3)) { if (!RP && hist.has(a.id)) hist.set(a.id, [...seedHist(a, q, t), [q[0], q[1], t]]); return; }
   nm.from = { lat: was[0], lon: was[1], hdg: was[2], gs: o.gs, ts: t };
   nm.fromRate = m ? m.rate * Math.exp(-Math.max(0, t - (m.ets || o.ts)) / TURN_TAU) : 0;
 }
@@ -2827,9 +2830,10 @@ async function fetchLive(url) {
 // aircraft were drifting on along their last tracks, so it's asked for again now. A request sent before it went away
 // (a background tab's timers are slowed or frozen, and one sent just before sleep may never answer) is dropped, not
 // waited out, and the worldwide snapshot isn't held to its 30 s between asks
-let lastFrame = 0;
+let lastFrame = 0, backT = 0;          // backT: when the page was last come back to (epoch s)
 function resume() {
   if (RP) return;
+  backT = Date.now() / 1000;
   for (const ac of inflight) ac.abort('resume');
   worldFetchT = 0;
   if (polling) pollAgain = true; else schedule(0);
@@ -3106,6 +3110,13 @@ function trailDots(a, la, lo) {         // the trail's dots, oldest first, as [l
 // SITE.smooth_trails: sampled every second instead, and the dots drawn where the aircraft was 4, 8, … s ago, so they
 // follow it along its path at an even spacing rather than stopping and then catching up every 4 s
 let lastHistT = 0;
+// a trail with no past positions to go by (the feed gives none), live: where the aircraft would have been flying its present
+// track and speed, a dot every 4 s; the real dots take over as they come. p: where it's drawn at t
+function seedHist(a, p, t) {
+  const h = []; if (RP || a.ground || !(a.gs > 30) || p[2] == null) return h;
+  for (let k = Math.floor((HIST_S - HIST_EVERY) / 4); k >= 1; k--) h.push([...dest(p[0], p[1], p[2] + 180, a.gs / 3600 * 4 * k), t - 4 * k]);
+  return h;
+}
 const HIST_S = SITE.hist_s || 32, HIST_EVERY = SITE.smooth_trails ? 1 : 4;
 function sampleHist() {
   if (SITE.no_history || !S) return;
@@ -3113,11 +3124,9 @@ function sampleHist() {
   if (t - lastHistT < HIST_EVERY && t >= lastHistT) return;
   lastHistT = t; const ids = new Set();
   for (const a of S.aircraft) { ids.add(a.id); const p = pos(a);
-    let h = hist.get(a.id);
-    // first seen (page opened, panned there, or just appeared), live: the feed gives no past positions, so the trail starts
-    // as where it would have been flying its present track and speed, a dot every 4 s; the real dots take over as they come
-    if (!h) { h = []; if (!RP && !a.ground && a.gs > 30 && p[2] != null) for (let k = Math.floor((HIST_S - HIST_EVERY) / 4); k >= 1; k--) h.push([...dest(p[0], p[1], p[2] + 180, a.gs / 3600 * 4 * k), t - 4 * k]); }
-    h = h.filter(q => q[2] > t - HIST_S + HIST_EVERY && q[2] <= t); h.push([p[0], p[1], t]); hist.set(a.id, h); }
+    let h = (hist.get(a.id) || []).filter(q => q[2] > t - HIST_S + HIST_EVERY && q[2] <= t);
+    if (!h.length) h = seedHist(a, p, t);          // first seen (page opened, panned there, or just appeared), or nothing sampled while the page was away
+    h.push([p[0], p[1], t]); hist.set(a.id, h); }
   for (const id of hist.keys()) if (!ids.has(id)) hist.delete(id);
 }
 function ingest() {
@@ -3497,7 +3506,7 @@ let lastInput = Date.now();
 const idle = () => !!SITE.idle_min && Date.now() - lastInput > SITE.idle_min * 60000;
 if (SITE.idle_min) {
   for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(ev, () => {
-    const was = idle(); lastInput = Date.now(); if (was) { document.body.classList.remove('idle'); schedule(0); } }, { capture: true, passive: true });
+    const was = idle(); lastInput = Date.now(); if (was) { document.body.classList.remove('idle'); backT = lastInput / 1000; schedule(0); } }, { capture: true, passive: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { lastInput = Date.now(); schedule(0); } });
   setInterval(() => document.body.classList.toggle('idle', idle()), 5000);
   $('idle').onclick = () => { lastInput = Date.now(); document.body.classList.remove('idle'); schedule(0); };
