@@ -1359,7 +1359,48 @@ function keepCoast(a, all, now) {
   for (const b of all) if (b !== a && !b.ground && late(b, now) < 10 && b.alt <= a.alt + 1000 && Math.abs(b.lat - la) < .14 && gc(b.lat, b.lon, la, lo) < 8 && ++n >= 2) return false;
   return true;
 }
-function deadReckon(a, t = Date.now() / 1000) { const m = motion.get(a.id); return track(a, m ? m.rate : 0, t, m && m.ets || a.ts); }
+// On the ground with SITE.report_jitter (reports 15 s apart, each some seconds old when it comes): carrying a taxiing aircraft
+// straight on runs it off every corner and past every stop, then slides it back. So nothing is guessed there: it's drawn
+// moving from where it is to its latest reported position, along a curve that leaves and arrives in the directions it was
+// really going, over about the time to the next report, and waits there if that's late. It's one report behind, but where it was.
+const surfaceOnly = () => SITE.report_jitter && !RP;
+function onSurface(a) {                // on the ground, or on a runway too fast for the feed's ground flag (rolling out)
+  if (a.ground) return true;
+  if (a.gs > 200 || Math.abs(a.vs || 0) > 300) return false;
+  for (const ap of areaAps.values()) if (a.alt - ap[7] < 60 && gc(a.lat, a.lon, ap[5], ap[6]) < 3) return true;
+  return false;
+}
+function legPos(l, t) {                // [lat, lon, track] along a leg {lat, lon, x, y (nm east, north), ax, ay, bx, by (tangents), hdg, t0, T}
+  const f = Math.max(0, Math.min(1, (t - l.t0) / l.T)), f2 = f * f, f3 = f2 * f;
+  const h1 = f3 - 2 * f2 + f, h2 = 3 * f2 - 2 * f3, h3 = f3 - f2, d1 = 3 * f2 - 4 * f + 1, d2 = 6 * (f - f2), d3 = 3 * f2 - 2 * f;
+  const x = h1 * l.ax + h2 * l.x + h3 * l.bx, y = h1 * l.ay + h2 * l.y + h3 * l.by;
+  const vx = d1 * l.ax + d2 * l.x + d3 * l.bx, vy = d1 * l.ay + d2 * l.y + d3 * l.by;
+  return [l.lat + y / 60, (l.lon + x / (60 * Math.cos(l.lat * D2R)) + 540) % 360 - 180,
+    f < 1 && Math.hypot(vx, vy) > .003 ? (Math.atan2(vx, vy) / D2R + 360) % 360 : l.hdg];
+}
+function surfaceLeg(o, a, m, t, gap) {
+  const was = pos(o, t), b4 = pos(o, t - .25), k = 60 * Math.cos(was[0] * D2R), east = (p, q) => (((q[1] - p[1]) + 540) % 360 - 180) * k;
+  let x = east(was, [a.lat, a.lon]), y = (a.lat - was[0]) * 60, T = Math.max(6, Math.min(22, gap + 2));
+  const ux = Math.sin(a.hdg * D2R), uy = Math.cos(a.hdg * D2R), flown = !m || !m.leg || m.leg.brake;
+  let vx = east(b4, was) * 4, vy = (was[0] - b4[0]) * 240;        // nm/s, as drawn now
+  const leg = { lat: was[0], lon: was[1], x, y, ax: 0, ay: 0, bx: 0, by: 0, hdg: a.hdg, t0: t, T };
+  const d = Math.hypot(x, y);
+  if (d > 1 || gap > 60 || (o.ts < backT && d > .05)) return { ...leg, lat: a.lat, lon: a.lon, x: 0, y: 0 };   // too far off: jump
+  // just landed: it was carried on past where it's now reported. It slows to a stop there rather than back up the runway,
+  // and goes on once a report is ahead of it
+  if (flown && a.gs > 2 && x * ux + y * uy < 0) { T = 8; return { ...leg, T, x: vx * T / 3, y: vy * T / 3, ax: vx * T, ay: vy * T, brake: true }; }
+  if (d < .003) return leg;
+  // the tangents, no longer than makes a clean corner (so a stop or a quick turn doesn't overshoot or loop)
+  const tan = (vx, vy) => { const v = Math.hypot(vx, vy) * T; if (!v) return [0, 0];
+    const c = (vx * x + vy * y) * T / v / d, q = Math.min(1, d * (1.2 + .8 * Math.max(0, c)) / v) * T; return [vx * q, vy * q]; };
+  [leg.ax, leg.ay] = tan(vx, vy);
+  if (a.gs > 2) [leg.bx, leg.by] = tan(ux * a.gs / 3600, uy * a.gs / 3600);
+  return leg;
+}
+function deadReckon(a, t = Date.now() / 1000) { const m = motion.get(a.id);
+  if (m && m.leg) return legPos(m.leg, t);
+  if (a.ground && surfaceOnly()) return [a.lat, a.lon, a.hdg];   // its first report: no leg yet
+  return track(a, m ? m.rate : 0, t, m && m.ets || a.ts); }
 function pos(a, t = Date.now() / 1000) {   // [lat, lon, track] as drawn now
   const q = deadReckon(a, t), m = motion.get(a.id); if (!m || !m.from) return q;
   let f = (t - m.t0) / m.T; if (f >= 1) { m.from = null; return q; }
@@ -1381,6 +1422,8 @@ function reportTime(o, a, oEts, gap) {
 }
 function newReport(o, a) {             // a replaces o (same aircraft, a later report): its turn rate and the blend onto it
   const t = Date.now() / 1000, gap = a.ts - o.ts, m = motion.get(a.id), was = pos(o, t);
+  // (a takeoff roll is straight and ends in the air, so it's carried on as in the air, not a report behind)
+  if (surfaceOnly() && onSurface(a) && (a.ground || a.gs <= o.gs)) { motion.set(a.id, { rate: 0, ets: a.ts, from: null, leg: surfaceLeg(o, a, m, t, gap) }); return; }
   let ets = a.ts;
   if (SITE.report_jitter && !a.ground && !o.ground && o.gs > 60 && a.gs > 60 && gap > 0 && gap <= 60) {
     ets = reportTime(o, a, m && m.ets || o.ts, gap);
