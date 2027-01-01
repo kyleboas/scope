@@ -502,7 +502,7 @@ const L_DEFAULT = { star:true, approach:true, sid:true, allproc:false, nearby:fa
             finals:true, taxi:true, taxinames:false, gatenames:false, states:true, borders:true, coast:true, centers:false, ctrnames:true, airspace:false, asalt:true, plan:true, trails:true, ptl:true, fltrails:true, tags:true, fartags:true, aprontags:false, ground:true, boats:false, world:true, est:true, basemap:'',
             radar:false, sigmet:false, airmet:false, cwa:false, pirep:false, airep:false };
 const APT_FAR = 150;                   // view half-width (nm) past which only the picked airport is drawn
-const MAX_LIVE_NM = 250, HALF_MIN = 0.05, HALF_GLOBE = R_NM * 1.12;
+const MAX_LIVE_NM = 250, HALF_MIN = 0.05, GND_HALF = 0.6, HALF_GLOBE = R_NM * 1.12;
 
 // scope tiles (one, big + small, even split, as on atcscope): each has its own canvas, view and layers;
 // use(s) points cv / ctx / map / view / drawn / L at one of them. Outside drawing and input handlers they
@@ -525,7 +525,7 @@ function makeScope(v) {
   const el = document.createElement('div'), n = scopes.length; el.className = 'tile';
   el.innerHTML = `<canvas></canvas><div class="layers" hidden></div><div class="views">${n ? '' : '<button data-layout></button>'}` +
     `<button data-layers title="Layers" aria-label="Layers">${ico('layers')}</button>` + (n ? '<button data-apt></button>' : '') +
-    (BASEMAPS_ON ? '<button data-bm title="Map background: the scope (black) or a street map (click to change)"></button>' : '') + '<button data-v="0.6">GND</button><button data-v="3">FLD</button><button data-v="40">APP</button><button data-v="250">CTR</button><button data-v="globe">GLOBE</button></div>' +
+    (BASEMAPS_ON ? '<button data-bm title="Map background: the scope (black) or a street map (click to change)"></button>' : '') + '<button data-v="' + GND_HALF + '">GND</button><button data-v="3">FLD</button><button data-v="40">APP</button><button data-v="250">CTR</button><button data-v="globe">GLOBE</button></div>' +
     (n ? '<div class="tapt" hidden><input placeholder="Airport for this scope..." autocomplete="off" spellcheck="false"><div class="r"></div></div>' : '');
   $('tiles').appendChild(el);
   const c = el.querySelector('canvas'), m = document.createElement('canvas');
@@ -607,7 +607,7 @@ function aptPicker(s) {
   document.addEventListener('pointerdown', e => { if (!box.hidden && !box.contains(e.target) && !e.target.closest('[data-apt]')) close(); });
   s.aptShow();
 }
-// a split scope opens with its airport filling it: fitted to the runways and the ground map as each arrives, and again when the
+// a split scope opens with its airport filling it (fitStep): placed by the runways and the ground map as each arrives, and again when the
 // scope's size changes, until it's panned or zoomed by hand
 function fitStart(s, a) { s.fit = { id:a[0], key:'' }; Object.assign(s.view, { lat:a[5], lon:a[6], half:a[8] === 'L' ? 3 : 2 }); }
 function fitStep(s) {
@@ -624,10 +624,21 @@ function fitStep(s) {
   // the room left between the header (and the filters under it) and the view buttons
   const d = dpr(), w = s.cv.width, h = s.cv.height, top = ((parseFloat(document.body.style.getPropertyValue('--hh')) || 40) + 34) * d, bot = 56 * d, side = 20 * d;
   const roomW = Math.max(w * .5, w - 2 * side), roomH = Math.max(h * .4, h - top - bot);
-  const k = Math.min(roomW / Math.max(.3, (b[3] - b[2]) * 60 * cl), roomH / Math.max(.3, (b[1] - b[0]) * 60));   // pixels per nm
+  const kw = roomW / Math.max(.3, (b[3] - b[2]) * 60 * cl), kh = roomH / Math.max(.3, (b[1] - b[0]) * 60), all = Math.min(kw, kh);   // pixels per nm
+  // an airport of another shape than the scope (a wide one in a narrow scope) would sit small in the middle: closer then, until it
+  // fills the scope both ways or is as close as GND, over the gates, with its far ends off the sides
+  const k = Math.max(all, Math.min(Math.max(kw, kh), Math.min(w, h) / (2 * GND_HALF)));
+  let la = (b[0] + b[1]) / 2, lo = (b[2] + b[3]) / 2;
+  if (k > all) {
+    const pts = (g && g.pp && g.pp.length ? g.pp.map(p => [p[1], off(p[2])]) : g && g.ap ? g.ap.flat().map(p => [p[0], off(p[1])]) : []).filter(([y, x]) => y >= b[0] && y <= b[1] && x >= b[2] && x <= b[3]);
+    const mid = i => pts.map(p => p[i]).sort((x, y) => x - y)[pts.length >> 1];
+    const keep = (v, lo1, hi1, half) => hi1 - lo1 <= 2 * half ? (lo1 + hi1) / 2 : Math.max(lo1 + half, Math.min(hi1 - half, v));   // no empty room past the airport's edge
+    if (pts.length) { la = mid(0); lo = mid(1); }
+    la = keep(la, b[0], b[1], roomH / 2 / k / 60); lo = keep(lo, b[2], b[3], roomW / 2 / k / 60 / cl);
+  }
   s.view.half = Math.max(HALF_MIN, Math.min(w, h) / (2 * k));
-  s.view.lat = (b[0] + b[1]) / 2 + (h - top - bot > h * .4 ? (top - bot) / 2 / k / 60 : 0);
-  s.view.lon = ((a[6] + (b[2] + b[3]) / 2 + 540) % 360) - 180;
+  s.view.lat = la + (h - top - bot > h * .4 ? (top - bot) / 2 / k / 60 : 0);
+  s.view.lon = ((a[6] + lo + 540) % 360) - 180;
 }
 // every scope's canvas gets the handler, run with that scope in use
 function eachScope(fn) { const out = []; for (const s of scopes) if (s.el.offsetWidth) { use(s); out.push(fn(s)); } use(scopes[0]); return out; }
