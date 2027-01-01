@@ -2084,15 +2084,14 @@ function trackLine(tr) {
 }
 function drawFlight() {
   if (!FL || FL.id !== sel || !L.plan) return;
-  const d = dpr();
   if (FL.track && FL.track.length > 1) trackLine(FL.track);
   const pts = (FL.plan && FL.plan.pts) || [], line = FL.plan && FL.plan.line;
-  if (line && line.length > 1) geoLine(ctx, line, '#8e8e93', [6, 4], 1);
+  // a thin line just above the map's own; its fixes marked where the map marks them, a little brighter, so none is named twice
+  if (line && line.length > 1) geoLine(ctx, line, '#5c5c5c', null, 1);
   if (pts.length > 1 || (line && line.length > 1)) {
-    if (!(line && line.length > 1)) geoLine(ctx, pts.map(p => [p[1], p[2]]), '#8e8e93', [6, 4], 1);
+    if (!(line && line.length > 1)) geoLine(ctx, pts.map(p => [p[1], p[2]]), '#5c5c5c', null, 1);
     ctx.font = FONT(9);
-    for (const [n, la, lo] of pts) { const [x, y, z] = proj(la, lo); if (z < 0 || x < 0 || y < 0 || x > P0.w || y > P0.h) continue;
-      ctx.fillStyle = '#8e8e93'; ctx.fillRect(x - 1.5*d, y - 1.5*d, 3*d, 3*d); if (view.half < 120) ctx.fillText(n, x + 4*d, y - 3*d); }
+    for (const [n, la, lo] of pts) fixMark(ctx, n, la, lo, '#808080', view.half < 120);
   }
 }
 
