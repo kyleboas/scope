@@ -1454,6 +1454,102 @@ const EASE_S = 6;
 const eastNm = (la, lo0, lo) => (((lo - lo0) + 540) % 360 - 180) * 60 * Math.cos(la * D2R);
 const shift = (la, lo, n, e) => [la + n / 60, ((lo + e / (60 * Math.cos(la * D2R))) + 540) % 360 - 180];
 const turnBy = (h0, h1) => ((h1 - h0 + 540) % 360) - 180;
+// Between two reports on the ground the way along the taxiways, when the airport's ground map is in: two quick turns between
+// reports can't be told from the reports alone. Used only where it fits them: both on a mapped taxiway (or runway), going its
+// way, and as far apart along it as the aircraft would have gone at its speed. Otherwise as without the map (corner, below).
+// taxiNet: a ground map as a network, in metres from its first point: nodes X, Y; to[n]: the segments out of n; segs: [from, to, length, direction], each way
+const taxiNets = new WeakMap(), NET_CELL = 60, NET_NEAR = 35, cellKey = (i, j) => i * 65536 + j;
+function taxiNet(g, rw) {
+  const have = taxiNets.get(g); if (have) return have;
+  const lines = [...g.tw, ...(g.tl || [])].map(l => l[1]), net = { X: [], Y: [], to: [], segs: [], cells: new Map() }; taxiNets.set(g, net);
+  if (!lines.length) return net;
+  const [la0, lo0] = lines[0][0], { X, Y } = net, M = 1852, at = new Map(), ends = new Set(), pairs = [];
+  net.xy = (la, lo) => [eastNm(la0, lo0, lo) * M, (la - la0) * 60 * M]; net.ll = (x, y) => shift(la0, lo0, y / M, x / M);
+  const node = ([la, lo]) => {           // points within 3 m are one (the vector tiles cut lines at their edges)
+    const [x, y] = net.xy(la, lo), i = Math.floor(x / 3), j = Math.floor(y / 3);
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const n of at.get(cellKey(a, b)) || []) if (Math.hypot(X[n] - x, Y[n] - y) < 3) return n;
+    const n = X.push(x) - 1, k = cellKey(i, j); Y.push(y); at.has(k) ? at.get(k).push(n) : at.set(k, [n]); return n; };
+  const cellsOf = (a, b, on) => { for (let i = Math.floor((Math.min(X[a], X[b]) - 6) / NET_CELL); i <= Math.floor((Math.max(X[a], X[b]) + 6) / NET_CELL); i++)
+    for (let j = Math.floor((Math.min(Y[a], Y[b]) - 6) / NET_CELL); j <= Math.floor((Math.max(Y[a], Y[b]) + 6) / NET_CELL); j++) on(cellKey(i, j)); };
+  for (const l of lines) { let was = -1; for (const [i, q] of l.entries()) { const n = node(q); if (was >= 0 && n !== was) pairs.push([was, n]); if (!i || i === l.length - 1) ends.add(n); was = n; } }
+  const inner = X.length; for (const r of rw || []) pairs.push([node([r[2], r[3]]), node([r[4], r[5]]), 1]);
+  // a line that ends on the middle of another joins it there, and every taxiway that touches a runway's centreline joins that
+  const endCells = new Map(); for (const n of ends) { const k = cellKey(Math.floor(X[n] / NET_CELL), Math.floor(Y[n] / NET_CELL)); endCells.has(k) ? endCells.get(k).push(n) : endCells.set(k, [n]); }
+  for (const [a, b, rwy] of pairs) {
+    const dx = X[b] - X[a], dy = Y[b] - Y[a], L2 = dx * dx + dy * dy, on = [], seen = n => { if (n === a || n === b) return;
+      const u = ((X[n] - X[a]) * dx + (Y[n] - Y[a]) * dy) / L2; if (u > 0 && u < 1 && Math.hypot(X[a] + u * dx - X[n], Y[a] + u * dy - Y[n]) < (rwy ? 10 : 5)) on.push([u, n]); };
+    if (rwy) for (let n = 0; n < inner; n++) seen(n); else cellsOf(a, b, k => { for (const n of endCells.get(k) || []) seen(n); });
+    const ns = [a, ...on.sort((p, q) => p[0] - q[0]).map(o => o[1]), b];
+    for (let i = 1; i < ns.length; i++) { const p = ns[i - 1], q = ns[i]; if (p === q) continue;
+      for (const [u, v] of [[p, q], [q, p]]) { const e = net.segs.push([u, v, Math.hypot(X[v] - X[u], Y[v] - Y[u]), Math.atan2(X[v] - X[u], Y[v] - Y[u]) / D2R]) - 1;
+        (net.to[u] = net.to[u] || []).push(e); cellsOf(u, v, k => net.cells.has(k) ? net.cells.get(k).push(e) : net.cells.set(k, [e])); } }
+  }
+  return net;
+}
+function onNet(net, r) {               // the segments report r may be on, going its way: [segment, how far along, x, y, how far off it]
+  const [x, y] = net.xy(r.lat, r.lon), { X, Y, segs } = net, out = new Map();
+  const c = v => Math.floor(v / NET_CELL);
+  for (let i = c(x - NET_NEAR); i <= c(x + NET_NEAR); i++) for (let j = c(y - NET_NEAR); j <= c(y + NET_NEAR); j++) for (const e of net.cells.get(cellKey(i, j)) || []) {
+    const [a, b, L, h] = segs[e], da = Math.abs(turnBy(h, r.hdg)); if (out.has(e) || da > 40) continue;
+    const u = Math.max(0, Math.min(1, ((x - X[a]) * (X[b] - X[a]) + (y - Y[a]) * (Y[b] - Y[a])) / (L * L))), px = X[a] + u * (X[b] - X[a]), py = Y[a] + u * (Y[b] - Y[a]), off = Math.hypot(x - px, y - py);
+    if (off < NET_NEAR) out.set(e, [e, u * L, px, py, off, off + da * .3]);
+  }
+  return [...out.values()].sort((a, b) => a[5] - b[5]).slice(0, 8);
+}
+// the way from report p to report q, T s later: {net, L, P: [[x, y, track], ...] every few metres}, or null when none fits
+function taxiWay(net, p, q, T) {
+  const A = onNet(net, p), B = A.length ? onNet(net, q) : []; if (!B.length) return null;
+  const { X, Y, segs, to } = net, KT = .5144, slow = Math.min(p.gs, q.gs) <= 2, want = (slow ? Math.max(p.gs, q.gs) / 2 : (p.gs + q.gs) / 2) * KT * T;
+  const max = want * (slow ? 2.2 : 1.35) + 40, min = slow ? 0 : want * .65 - 40, goal = new Map(B.map(b => [b[0], b]));
+  let best = null;
+  const end = (L, pen, a, b, n) => { const sc = pen + a[5] * 2 + b[5] * 2 + (slow ? 0 : Math.abs(L - want) * .4); if (L >= min && L <= max && (!best || sc < best.sc)) best = { sc, a, b, n }; };
+  // shortest first from each place p may be, along the segments, no turn sharper than an aircraft makes
+  for (const a of A) {
+    const g = goal.get(a[0]); if (g && g[1] >= a[1]) end(g[1] - a[1], 0, a, g, null);
+    const open = [{ e: a[0], L: segs[a[0]][2] - a[1], pen: 0, up: null }], done = new Set();   // L: to the segment's far end
+    while (open.length) {
+      let m = 0; for (let i = 1; i < open.length; i++) if (open[i].L + open[i].pen < open[m].L + open[m].pen) m = i;
+      const n = open[m]; open[m] = open[open.length - 1]; open.pop();
+      if (done.has(n.e)) continue; done.add(n.e); if (done.size > 1500) break;
+      for (const e of to[segs[n.e][1]] || []) { if (done.has(e) || e === a[0]) continue;
+        const turn = Math.abs(turnBy(segs[n.e][3], segs[e][3])); if (turn > 100) continue;
+        const nx = { e, L: n.L + segs[e][2], pen: n.pen + (turn > 50 ? 25 : 0), up: n }, b = goal.get(e);
+        if (b) end(n.L + b[1], nx.pen, a, b, nx);
+        if (nx.L < max) open.push(nx); }
+    }
+  }
+  if (!best) return null;
+  const mid = []; for (let n = best.n && best.n.up; n; n = n.up) mid.unshift(segs[n.e][1]);
+  const line = [[best.a[2], best.a[3]], ...mid.map(n => [X[n], Y[n]]), [best.b[2], best.b[3]]];
+  // every 5 m or so along it, its corners rounded, and moved over from the map's line to where the aircraft said it was at each end
+  const S = [0]; for (let i = 1; i < line.length; i++) S.push(S[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+  const L0 = S[S.length - 1]; if (!(L0 > 5)) return null;
+  const n = Math.max(4, Math.ceil(L0 / 5)), pt = []; for (let k = 0, i = 1; k <= n; k++) { const s = L0 * k / n; while (i < S.length - 1 && S[i] < s) i++;
+    const u = S[i] > S[i - 1] ? (s - S[i - 1]) / (S[i] - S[i - 1]) : 0; pt.push([line[i - 1][0] + u * (line[i][0] - line[i - 1][0]), line[i - 1][1] + u * (line[i][1] - line[i - 1][1])]); }
+  const o0 = net.xy(p.lat, p.lon), o1 = net.xy(q.lat, q.lon), P = pt.map((_, k) => { const w = Math.min(3, k, n - k); let x = 0, y = 0; for (let i = k - w; i <= k + w; i++) { x += pt[i][0]; y += pt[i][1]; }
+    const u = k / n, m = 2 * w + 1; return [x / m + (o0[0] - pt[0][0]) * (1 - u) + (o1[0] - pt[n][0]) * u, y / m + (o0[1] - pt[0][1]) * (1 - u) + (o1[1] - pt[n][1]) * u]; });
+  let L = 0; for (let k = 0; k <= n; k++) { const a = P[Math.max(0, k - 1)], b = P[Math.min(n, k + 1)]; P[k][2] = Math.atan2(b[0] - a[0], b[1] - a[1]) / D2R; if (k) L += Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]); P[k][3] = L; }
+  return { net, L, P, d0: turnBy(P[0][2], p.hdg), d1: turnBy(P[n][2], q.hdg) };
+}
+// how far along L (any unit) at f of the T s, from the one speed to the other (v0, v1: how far each would go in T)
+const along = (L, v0, v1, f) => { const f2 = f * f, f3 = f2 * f; return (f3 - 2 * f2 + f) * Math.min(3 * L, v0) + (3 * f2 - 2 * f3) * L + (f3 - f2) * Math.min(3 * L, v1); };
+function wayOf(p, q, x, y, T) {        // worked out once for each pair of reports, as the aircraft starts between them (so a map that comes later doesn't move it)
+  if (q.way !== undefined && q.wayP === p.ts) return q.way;
+  q.way = null; q.wayP = p.ts;
+  const off = Math.abs(x * Math.cos(p.hdg * D2R) - y * Math.sin(p.hdg * D2R));       // to the side of straight on, nm
+  if (Math.abs(turnBy(p.hdg, q.hdg)) < 15 && off < .006) return null;                // straight on: no map needed
+  for (const [id, g] of ground) { if (typeof g !== 'object' || !g.tw || !g.tw.length) continue;
+    const [la, lo] = g.tw[0][1][0]; if (gc(la, lo, p.lat, p.lon) > 6) continue;
+    const ap = areaAps.get(id) || (home && home[0] === id ? home : null), w = taxiWay(taxiNet(g, ap && ap[9]), p, q, T); if (w) return q.way = w; }
+  return null;
+}
+function wayPos(w, p, q, T, f) {
+  const P = w.P, s = Math.max(0, Math.min(w.L, along(w.L, p.gs * .5144 * T, q.gs * .5144 * T, f))); let lo = 0, hi = P.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m][3] <= s) lo = m; else hi = m; }
+  const a = P[lo], b = P[hi], u = b[3] > a[3] ? (s - a[3]) / (b[3] - a[3]) : 0, e = Math.min(40, w.L / 2);   // (its track eased from and to the ones it reported)
+  const h = a[2] + turnBy(a[2], b[2]) * u + w.d0 * Math.max(0, 1 - s / e) + w.d1 * Math.max(0, 1 - (w.L - s) / e);
+  return [...w.net.ll(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u), (h + 720) % 360];
+}
 // a corner on the ground between reports p and q, x and y (nm east, north) apart: straight on, round a taxiway's turn, and
 // straight on, as the curve below would cut it. [east, north, track] at f (0 to 1) of the T s between them; null when it's no plain corner
 const TURN_R = .022;                   // nm, 40 m: an airliner's taxi turn
@@ -1463,8 +1559,7 @@ function corner(p, q, x, y, d, T, f) {
   const s0 = (x * wy - y * wx) / det, s1 = (ux * y - uy * x) / det;      // how far to where the two directions cross, and on from there
   if (!(s0 > .001 && s1 > .001) || s0 + s1 > 2.5 * d) return null;
   const k = Math.tan(a / 2), c = Math.min(s0, s1, TURN_R * k), R = c / k, L = s0 + s1 - 2 * c + R * a;
-  const v0 = Math.min(3 * L, p.gs / 3600 * T), v1 = Math.min(3 * L, q.gs / 3600 * T), f2 = f * f, f3 = f2 * f;
-  const s = (f3 - 2 * f2 + f) * v0 + (3 * f2 - 2 * f3) * L + (f3 - f2) * v1;     // how far along it, from the one speed to the other
+  const s = along(L, p.gs / 3600 * T, q.gs / 3600 * T, f);
   if (s <= s0 - c) return [ux * s, uy * s, p.hdg];
   if (s >= s0 - c + R * a) { const b = L - s; return [x - wx * b, y - wy * b, q.hdg]; }
   const g = Math.sign(th), b = (s - s0 + c) / R, r = h + g * b;                  // round the turn: its centre is R to the side
@@ -1476,6 +1571,7 @@ function legPos(p, q, t) {             // [lat, lon, track] at t, between report
   if (d > Math.max(3, (p.gs + q.gs) / 3600 * T)) return f < 1 ? [p.lat, p.lon, p.hdg] : [q.lat, q.lon, q.hdg];   // farther than it can have flown: it jumps
   if (d < .003) return [p.lat, p.lon, hdg];
   const k = Math.cos((p.lat + q.lat) / 2 * D2R) / Math.cos(p.lat * D2R);      // (x is in nm at the middle of the leg, shift's at p)
+  const w = p.ground && q.ground && wayOf(p, q, x, y, T); if (w) return wayPos(w, p, q, T, f);
   const c = p.ground && q.ground && corner(p, q, x, y, d, T, f);
   if (c) return [...shift(p.lat, p.lon, c[1], c[0] / k), c[2]];
   // the tangents, no longer than makes a clean corner (so a stop or a quick turn doesn't overshoot or loop)
