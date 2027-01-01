@@ -3002,7 +3002,17 @@ async function poll() {
       ? [view.lat, view.lon, Math.max(10, Math.min(250, viewNm() * 1.05))] : null).filter(Boolean);
     if (aroundHome && selAt && gc(selAt[0], selAt[1], la0, lo0) > nm0 - 30) more.push([selAt[0], selAt[1], 60]);
     const live = (la, lo, n) => fetchLive(`/api/live?${srvQ()}${liveGrid(la, lo, n)}`);
-    const [s, ...ex] = await Promise.all([live(la0, lo0, nm0), ...more.map(m => live(...m).catch(() => null))]);
+    // a split scope's areas are drawn as each one comes, not when the slowest has; all of them together (below) then replace that
+    const early = at => j => {
+      if (more.length && j && j.ok && !RP && !(S && S.srv && j.srv && S.srv.key !== j.srv.key)
+          && !(S && S.areas && S.areas.some(([la, lo, n]) => gc(la, lo, at[0], at[1]) < 1 && n >= at[2] - 1))) {
+        const ids = new Set(S ? S.aircraft.map(a => a.id) : []);
+        S = { ...(S || j), ok: true, aircraft: [...(S ? S.aircraft : []), ...j.aircraft.filter(a => !ids.has(a.id))], areas: [...(S && S.areas || []), at] };
+        ingest(); loadRoutes();
+      }
+      return j;
+    };
+    const [s, ...ex] = await Promise.all([live(la0, lo0, nm0).then(early([la0, lo0, nm0])), ...more.map(m => live(...m).then(early(m)).catch(() => null))]);
     s.areas = [[la0, lo0, nm0]];
     if (s.ok) for (const [i, x] of ex.entries()) { if (!x || !x.ok) continue; s.areas.push(more[i]);
       const ids = new Set(s.aircraft.map(a => a.id)); for (const a of x.aircraft) if (!ids.has(a.id)) s.aircraft.push(a); }
