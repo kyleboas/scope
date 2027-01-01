@@ -431,7 +431,10 @@ const STALE_S = SITE.stale_s || 20, POLL_MS = SITE.poll_ms || 2000, WORLD_MS = S
 const COAST_S = SITE.coast_s || 0, CST_AFTER = 12;
 // how late a report is: its age past the feed's usual (the median age of the latest list's airborne reports: about 1 s
 // for ADS-B, 25-50 s for VATSIM, whose feed and the server's cache of it both lag), so a sim's whole list isn't coasting
-let FEED_AGE = 0;
+// SITE.report_jitter: the traffic is drawn this many seconds in the past, between reports already in (see take, below); the
+// live pages only, not a timelapse
+const DELAY = SITE.report_jitter ? SITE.delay_s || 30 : 0;
+let FEED_AGE = DELAY;
 const late = (a, t = Date.now() / 1000) => t - a.ts - FEED_AGE;
 function coastable(a) {                // may this report be carried on past STALE_S
   if (!COAST_S || RP || a.ground || !(a.gs >= 50)) return false;
@@ -1439,49 +1442,72 @@ function keepCoast(a, all, now) {
   for (const b of all) if (b !== a && !b.ground && late(b, now) < 10 && b.alt <= a.alt + 1000 && Math.abs(b.lat - la) < .14 && gc(b.lat, b.lon, la, lo) < 8 && ++n >= 2) return false;
   return true;
 }
-// On the ground with SITE.report_jitter (reports 15 s apart, each some seconds old when it comes): carrying a taxiing aircraft
-// straight on runs it off every corner and past every stop, then slides it back. So nothing is guessed there: it's drawn
-// moving from where it is to its latest reported position, along a curve that leaves and arrives in the directions it was
-// really going, over about the time to the next report, and waits there if that's late. It's one report behind, but where it was.
-const surfaceOnly = () => SITE.report_jitter && !RP;
-function onSurface(a) {                // on the ground, or on a runway too fast for the feed's ground flag (rolling out)
-  if (a.ground) return true;
-  if (a.gs > 200 || Math.abs(a.vs || 0) > 300) return false;
-  for (const ap of areaAps.values()) if (a.alt - ap[7] < 60 && gc(a.lat, a.lon, ap[5], ap[6]) < 3) return true;
-  return false;
-}
-function legPos(l, t) {                // [lat, lon, track] along a leg {lat, lon, x, y (nm east, north), ax, ay, bx, by (tangents), hdg, t0, T}
-  const f = Math.max(0, Math.min(1, (t - l.t0) / l.T)), f2 = f * f, f3 = f2 * f;
-  const h1 = f3 - 2 * f2 + f, h2 = 3 * f2 - 2 * f3, h3 = f3 - f2, d1 = 3 * f2 - 4 * f + 1, d2 = 6 * (f - f2), d3 = 3 * f2 - 2 * f;
-  const x = h1 * l.ax + h2 * l.x + h3 * l.bx, y = h1 * l.ay + h2 * l.y + h3 * l.by;
-  const vx = d1 * l.ax + d2 * l.x + d3 * l.bx, vy = d1 * l.ay + d2 * l.y + d3 * l.by;
-  return [l.lat + y / 60, (l.lon + x / (60 * Math.cos(l.lat * D2R)) + 540) % 360 - 180,
-    f < 1 && Math.hypot(vx, vy) > .003 ? (Math.atan2(vx, vy) / D2R + 360) % 360 : l.hdg];
-}
-function surfaceLeg(o, a, m, t, gap) {
-  const was = pos(o, t), b4 = pos(o, t - .25), k = 60 * Math.cos(was[0] * D2R), east = (p, q) => (((q[1] - p[1]) + 540) % 360 - 180) * k;
-  let x = east(was, [a.lat, a.lon]), y = (a.lat - was[0]) * 60, T = Math.max(6, Math.min(22, gap + 2));
-  const ux = Math.sin(a.hdg * D2R), uy = Math.cos(a.hdg * D2R), flown = !m || !m.leg || m.leg.brake;
-  let vx = east(b4, was) * 4, vy = (was[0] - b4[0]) * 240;        // nm/s, as drawn now
-  const leg = { lat: was[0], lon: was[1], x, y, ax: 0, ay: 0, bx: 0, by: 0, hdg: a.hdg, t0: t, T };
-  const d = Math.hypot(x, y);
-  if (d > 1 || gap > 60 || (o.ts < backT && d > .05)) return { ...leg, lat: a.lat, lon: a.lon, x: 0, y: 0 };   // too far off: jump
-  // just landed: it was carried on past where it's now reported. It slows to a stop there rather than back up the runway,
-  // and goes on once a report is ahead of it
-  if (flown && a.gs > 2 && x * ux + y * uy < 0) { T = 8; return { ...leg, T, x: vx * T / 3, y: vy * T / 3, ax: vx * T, ay: vy * T, brake: true }; }
-  if (d < .003) return leg;
+// With SITE.report_jitter (Infinite Flight: a report every 16 s or so, 5 to 15 s old when it comes) nothing is guessed: the
+// traffic is drawn DELAY seconds in the past, each aircraft moving along a curve through the positions it reported, leaving
+// and arriving at each in the direction and at the speed it was going. 30 s covers the gap and the age together, so the next
+// position is nearly always in before it's needed. When it isn't (a late report, or none), an aircraft in the air is carried
+// on from its last one as on the other sites, and eased back when the next comes; one on the ground waits where it is.
+// motion's entry: {reps: [its reports, oldest first, each with ets, when it was there], rate, off: what's being eased out}
+const delayed = () => DELAY && !RP;
+const EASE_S = 6;
+const eastNm = (la, lo0, lo) => (((lo - lo0) + 540) % 360 - 180) * 60 * Math.cos(la * D2R);
+const shift = (la, lo, n, e) => [la + n / 60, ((lo + e / (60 * Math.cos(la * D2R))) + 540) % 360 - 180];
+const turnBy = (h0, h1) => ((h1 - h0 + 540) % 360) - 180;
+function legPos(p, q, t) {             // [lat, lon, track] at t, between reports p and q
+  const T = q.ets - p.ets, f = Math.max(0, Math.min(1, (t - p.ets) / T)), f2 = f * f, f3 = f2 * f;
+  const x = eastNm((p.lat + q.lat) / 2, p.lon, q.lon), y = (q.lat - p.lat) * 60, d = Math.hypot(x, y), hdg = (p.hdg + turnBy(p.hdg, q.hdg) * f + 360) % 360;
+  if (d > Math.max(3, (p.gs + q.gs) / 3600 * T)) return f < 1 ? [p.lat, p.lon, p.hdg] : [q.lat, q.lon, q.hdg];   // farther than it can have flown: it jumps
+  if (d < .003) return [p.lat, p.lon, hdg];
   // the tangents, no longer than makes a clean corner (so a stop or a quick turn doesn't overshoot or loop)
-  const tan = (vx, vy) => { const v = Math.hypot(vx, vy) * T; if (!v) return [0, 0];
-    const c = (vx * x + vy * y) * T / v / d, q = Math.min(1, d * (1.2 + .8 * Math.max(0, c)) / v) * T; return [vx * q, vy * q]; };
-  [leg.ax, leg.ay] = tan(vx, vy);
-  if (a.gs > 2) [leg.bx, leg.by] = tan(ux * a.gs / 3600, uy * a.gs / 3600);
-  return leg;
+  const tan = r => { const v = r.gs / 3600 * T; if (!(r.gs > 2)) return [0, 0];
+    const ux = Math.sin(r.hdg * D2R), uy = Math.cos(r.hdg * D2R), l = Math.min(v, d * (1.2 + .8 * Math.max(0, (ux * x + uy * y) / d))); return [ux * l, uy * l]; };
+  const [ax, ay] = tan(p), [bx, by] = tan(q), h1 = f3 - 2 * f2 + f, h2 = 3 * f2 - 2 * f3, h3 = f3 - f2, d1 = 3 * f2 - 4 * f + 1, d2 = 6 * (f - f2), d3 = 3 * f2 - 2 * f;
+  const vx = d1 * ax + d2 * x + d3 * bx, vy = d1 * ay + d2 * y + d3 * by;
+  const k = Math.cos((p.lat + q.lat) / 2 * D2R) / Math.cos(p.lat * D2R);      // (x is in nm at the middle of the leg, shift's at p)
+  return [...shift(p.lat, p.lon, h1 * ay + h2 * y + h3 * by, (h1 * ax + h2 * x + h3 * bx) / k), Math.hypot(vx, vy) > .01 ? (Math.atan2(vx, vy) / D2R + 360) % 360 : hdg];
+}
+const legAt = (R, t) => { let i = R.length - 1; while (i >= 0 && R[i].ets > t) i--; return i; };   // the last report at or before t, -1 when none
+function playPos(R, rate, t) {         // where reports R put it at t (already DELAY back)
+  const i = legAt(R, t), r = R[Math.max(0, i)];
+  if (i >= 0 && i < R.length - 1) return legPos(r, R[i + 1], t);
+  if (r.ground || !(r.gs > 2)) return [r.lat, r.lon, r.hdg];
+  return i < 0 ? [...dest(r.lat, r.lon, r.hdg + 180, r.gs / 3600 * Math.min(DELAY + JIT_MAX, r.ets - t)), r.hdg]   // just picked up: on its way to its first report
+    : track(r, rate, t, r.ets);
+}
+function take(a) {                     // a report as it came: onto the end of its aircraft's
+  const t = Date.now() / 1000, m = motion.get(a.id), l = m && m.reps && m.reps[m.reps.length - 1];
+  if (l && a.ts <= l.ts) return;
+  const gap = l ? a.ts - l.ts : 0;
+  if (!l || gap > 90) { motion.set(a.id, { reps: [{ ...a, ets: a.ts }], rate: 0, off: null }); if (l) hist.delete(a.id); return; }   // new here, or back after a while
+  let ets = a.ts;
+  if (!a.ground && !l.ground && l.gs > 60 && a.gs > 60 && gap <= 60) { ets = reportTime(l, a, l.ets, gap); if (ets === null) return; }
+  ets = Math.max(ets, l.ets + 2);
+  const was = pos(a, t);
+  m.reps = [...m.reps.slice(Math.max(0, legAt(m.reps, t - DELAY))), { ...a, ets }];
+  m.rate = !a.ground && !l.ground && a.gs > 30 && gap <= 30 ? Math.max(-MAX_TURN, Math.min(MAX_TURN, turnBy(l.hdg, a.hdg) / (ets - l.ets))) : 0;
+  // it had run past its last report: from where it was drawn onto its path (too far off: it jumps, its trail with it)
+  m.off = null; const q = playPos(m.reps, m.rate, t - DELAY), n = (was[0] - q[0]) * 60, e = eastNm(q[0], q[1], was[1]), off = Math.hypot(n, e);
+  if (off > 3) hist.delete(a.id); else if (off > .001) m.off = { n, e, h: turnBy(q[2], was[2]), t0: t };
+}
+// its altitude, speed and whether it's on the ground, as of where it's drawn: S's aircraft are kept to that, motion has the reports
+function asDrawn() {
+  if (!delayed() || !S) return;
+  const t = Date.now() / 1000 - DELAY;
+  for (const a of S.aircraft) { const m = motion.get(a.id), R = m && m.reps; if (!R) continue;
+    const i = legAt(R, t), p = R[Math.max(0, i)], q = R[i + 1], f = i >= 0 && q ? (t - p.ets) / (q.ets - p.ets) : 0, near = f < .5 ? p : q;
+    a.alt = f ? Math.round(p.alt + (q.alt - p.alt) * f) : p.alt; a.gs = f ? Math.round(p.gs + (q.gs - p.gs) * f) : p.gs;
+    a.vs = near.vs; a.ground = near.ground; a.air = !near.ground; }
 }
 function deadReckon(a, t = Date.now() / 1000) { const m = motion.get(a.id);
-  if (m && m.leg) return legPos(m.leg, t);
-  if (a.ground && surfaceOnly()) return [a.lat, a.lon, a.hdg];   // its first report: no leg yet
-  return track(a, m ? m.rate : 0, t, m && m.ets || a.ts); }
+  return track(a, m ? m.rate : 0, t); }
 function pos(a, t = Date.now() / 1000) {   // [lat, lon, track] as drawn now
+  if (delayed()) {
+    const m = motion.get(a.id), q = m && m.reps ? playPos(m.reps, m.rate, t - DELAY) : playPos([{ ...a, ets: a.ts }], 0, t - DELAY), o = m && m.off;
+    if (!o) return q;
+    let f = Math.max(0, (t - o.t0) / EASE_S); if (f >= 1) return q;
+    f = 1 - f * f * (3 - 2 * f);
+    return [...shift(q[0], q[1], o.n * f, o.e * f), (q[2] + o.h * f + 360) % 360];
+  }
   const q = deadReckon(a, t), m = motion.get(a.id); if (!m || !m.from) return q;
   let f = (t - m.t0) / m.T; if (f >= 1) { m.from = null; return q; }
   f = Math.max(0, f); f = f * f * (3 - 2 * f);
@@ -1490,7 +1516,7 @@ function pos(a, t = Date.now() / 1000) {   // [lat, lon, track] as drawn now
 }
 // SITE.report_jitter (Infinite Flight): a report's time is the whole list's, not when that aircraft's position was
 // taken, which is off by a few seconds either way (and now and then the position is a repeat of the last one). So the
-// time a report is carried on from (ets) leans on how far the aircraft really flew since the last one, at its speed:
+// time a report is taken to be from (ets) leans on how far the aircraft really flew since the last one, at its speed:
 // most of the way (JIT_K), never more than JIT_MAX s from the list's time; a repeated position isn't a new report.
 const JIT_K = .8, JIT_MAX = 8;
 function reportTime(o, a, oEts, gap) {
@@ -1502,23 +1528,16 @@ function reportTime(o, a, oEts, gap) {
 }
 function newReport(o, a) {             // a replaces o (same aircraft, a later report): its turn rate and the blend onto it
   const t = Date.now() / 1000, gap = a.ts - o.ts, m = motion.get(a.id), was = pos(o, t);
-  // (a takeoff roll is straight and ends in the air, so it's carried on as in the air, not a report behind)
-  if (surfaceOnly() && onSurface(a) && (a.ground || a.gs <= o.gs)) { motion.set(a.id, { rate: 0, ets: a.ts, from: null, leg: surfaceLeg(o, a, m, t, gap) }); return; }
-  let ets = a.ts;
-  if (SITE.report_jitter && !a.ground && !o.ground && o.gs > 60 && a.gs > 60 && gap > 0 && gap <= 60) {
-    ets = reportTime(o, a, m && m.ets || o.ts, gap);
-    if (ets === null) return;          // keep carrying on the last one (the next poll compares against this same position)
-  }
   const rate = !a.ground && !o.ground && a.gs > 30 && gap > 0 && gap <= 30
     ? Math.max(-MAX_TURN, Math.min(MAX_TURN, (((a.hdg - o.hdg + 540) % 360) - 180) / gap)) : 0;
-  const nm = { rate, ets, from: null, fromRate: 0, t0: t, T: SITE.report_jitter ? Math.max(2, Math.min(20, gap)) : Math.max(2, Math.min(10, gap * .8)) };
+  const nm = { rate, from: null, fromRate: 0, t0: t, T: Math.max(2, Math.min(10, gap * .8)) };
   motion.set(a.id, nm);
   // too far off: jump, its trail with it (the old one would stay behind where it was). Back to the page, a report from before
   // then is replaced: what it drifted off by meanwhile is no path it flew, so it isn't slid over but jumps too
   const q = deadReckon(a, t), off = gc(was[0], was[1], q[0], q[1]);
   if (off > 3 || (!RP && o.ts < backT && off > .3)) { if (!RP && hist.has(a.id)) hist.set(a.id, [...seedHist(a, q, t), [q[0], q[1], t]]); return; }
   nm.from = { lat: was[0], lon: was[1], hdg: was[2], gs: o.gs, ts: t };
-  nm.fromRate = m ? m.rate * Math.exp(-Math.max(0, t - (m.ets || o.ts)) / TURN_TAU) : 0;
+  nm.fromRate = m ? m.rate * Math.exp(-Math.max(0, t - o.ts) / TURN_TAU) : 0;
 }
 const a3 = v => String(Math.max(0, Math.round(v / 100))).padStart(3, '0');
 // wake category (FAA consolidated wake turbulence, A heaviest … I lightest) from the ICAO type, for the short tags
@@ -1739,7 +1758,7 @@ function drawWorld() {
     if (all) for (const r of WORLD.ac) {
       const [, la, lo, trk, gs, alt, ts, , gnd] = r;
       if (gnd && !L.ground) continue;
-      const dt = Math.min(1200, Math.max(0, t - ts)), p = !gnd && gs > 30 ? dest(la, lo, trk, gs / 3600 * dt) : [la, lo];
+      const dt = Math.min(1200, Math.max(-DELAY, t - DELAY - ts)), p = !gnd && gs > 30 ? dest(la, lo, trk, gs / 3600 * dt) : [la, lo];
       if (inLive && gc(p[0], p[1], inLive[0], inLive[1]) < inLive[2]) continue;
       const fo = fOn && !fltWant(worldFlow(r));   // ARR / DEP filter: the rest are grey
       const m = othOf(fo, !gnd && !altOk(alt * 100, false));                           // (or hidden, or untagged: OTHERS and the altitude filter's setting)
@@ -2164,7 +2183,9 @@ function trackLine(tr) {
 }
 function drawFlight() {
   if (!FL || FL.id !== sel || !L.plan) return;
-  if (FL.track && FL.track.length > 1) trackLine(FL.track);
+  // (drawn DELAY s back, the aircraft hasn't got to the newest points yet: they're left off)
+  const tr = FL.track && (delayed() ? FL.track.filter(p => !(p[4] > Date.now() / 1000 - DELAY)) : FL.track);
+  if (tr && tr.length > 1) trackLine(tr);
   const pts = (FL.plan && FL.plan.pts) || [], line = FL.plan && FL.plan.line;
   // a thin line just above the map's own; its fixes marked where the map marks them, a little brighter, so none is named twice
   if (line && line.length > 1) geoLine(ctx, line, '#5c5c5c', null, 1);
@@ -3006,6 +3027,7 @@ async function poll() {
     const early = at => j => {
       if (more.length && j && j.ok && !RP && !(S && S.srv && j.srv && S.srv.key !== j.srv.key)
           && !(S && S.areas && S.areas.some(([la, lo, n]) => gc(la, lo, at[0], at[1]) < 1 && n >= at[2] - 1))) {
+        if (DELAY) for (const a of j.aircraft) take(a);      // (before asDrawn changes them)
         const ids = new Set(S ? S.aircraft.map(a => a.id) : []);
         S = { ...(S || j), ok: true, aircraft: [...(S ? S.aircraft : []), ...j.aircraft.filter(a => !ids.has(a.id))], areas: [...(S && S.areas || []), at] };
         ingest(); loadRoutes();
@@ -3019,15 +3041,18 @@ async function poll() {
     if (RP) throw 0;                               // a timelapse started while this was on its way
     if (S && S.srv && s.srv && S.srv.key !== s.srv.key) { S = null; motion.clear(); }
     if (S && s.ok) keepHdg(S.aircraft, s.aircraft);
-    if (S && s.t !== S.t) {
+    if (DELAY) for (const a of s.aircraft) take(a);
+    else if (S && s.t !== S.t) {
       const old = new Map(S.aircraft.map(a => [a.id, a]));
       for (const a of s.aircraft) { const o = old.get(a.id); if (o && o.ts !== a.ts) newReport(o, a); }
+    }
+    if (S && s.t !== S.t) {
       if (motion.size > s.aircraft.length + 500) { const ids = new Set(s.aircraft.map(a => a.id)); for (const id of motion.keys()) if (!ids.has(id)) motion.delete(id); }
     }
     // a report that stops (out of the area, or gone quiet) still glides for its 20 s of dead reckoning; then it's dropped
     // (or, with SITE.coast_s, coasts on: see coastable)
     if (S && s.ok) { const ids = new Set(s.aircraft.map(a => a.id)), now = Date.now() / 1000;
-      if (COAST_S) { const ages = s.aircraft.filter(a => !a.ground).map(a => now - a.ts).sort((x, y) => x - y);
+      if (COAST_S && !DELAY) { const ages = s.aircraft.filter(a => !a.ground).map(a => now - a.ts).sort((x, y) => x - y);
         FEED_AGE = ages.length >= 5 ? Math.max(0, ages[ages.length >> 1]) : 0; }
       for (const o of S.aircraft) if (!ids.has(o.id) && (COAST_S ? late(o, now) : now - o.ts) < STALE_S + (coastable(o) ? COAST_S : 0) && s.areas.some(([la, lo, n]) => gc(o.lat, o.lon, la, lo) < n)) s.aircraft.push(o);
       if (COAST_S) s.aircraft = s.aircraft.filter(a => keepCoast(a, s.aircraft, now)); }
@@ -3264,6 +3289,7 @@ function sampleHist() {
   for (const id of hist.keys()) if (!ids.has(id)) hist.delete(id);
 }
 function ingest() {
+  asDrawn();
   updateFlow();
   sampleHist();
   if (wantSel && S.aircraft.some(a => a.id === wantSel)) { const id = wantSel; wantSel = null; select(id); }
@@ -3274,7 +3300,7 @@ function ingest() {
   if (wAge && wAge > 2 * WORLD.every + 60) $('status').innerHTML += `${S.ok ? '' : ' · '}<span class="bad">worldwide picture ${wAge < 5400 ? Math.round(wAge / 60) + ' min' : Math.round(wAge / 3600) + ' h'} old${WORLD_ERR ? ' (' + esc(WORLD_ERR) + ')' : ''}</span>`;
   if (sel) renderCard();
 }
-setInterval(() => { if (!RP) { $('clock').textContent = new Date().toISOString().slice(11, 19) + 'Z'; sampleHist(); } if (sel) renderCard(); }, 1000);
+setInterval(() => { if (!RP) { $('clock').textContent = new Date().toISOString().slice(11, 19) + 'Z'; asDrawn(); sampleHist(); } if (sel) renderCard(); }, 1000);
 
 // ------------------------------------------------------------------ servers (infinitescope: Casual / Training / Expert)
 const ERRS = { 'no API key':'no API key on the server yet', 'not approved yet':'API client waiting for approval', busy:'over the API rate limit, retrying', 'rate limited':'rate limited, retrying' };
@@ -3434,7 +3460,7 @@ function inInit() {
 }
 function inSave(typing) { try { localStorage.setItem(KEY + '-inb', JSON.stringify(inSet)); } catch (e) {} if (!typing) inBuilt = ''; inRender(); }
 function inCarry(r) {                                // a worldwide row's position now: carried on along its track at its ground speed
-  const [, la, lo, trk, gs, , ts] = r, dt = Math.min(1200, Math.max(0, Date.now() / 1000 - ts));
+  const [, la, lo, trk, gs, , ts] = r, dt = Math.min(1200, Math.max(-DELAY, Date.now() / 1000 - DELAY - ts));   // (DELAY s back, as the live feed is drawn)
   return gs > 30 ? dest(la, lo, trk, gs / 3600 * dt) : [la, lo];
 }
 // Infinite Flight's callsigns are spoken ones ("Speedbird 287 Heavy"): in data tags and the inbounds panel they're written as on
