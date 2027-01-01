@@ -124,6 +124,17 @@ class Airports:
 
 
 
+def line_m(p, la, lo):
+    """metres from a spot to a line [[lat, lon], ...]"""
+    ky = 111320
+    kx, best = ky * math.cos(math.radians(la)), math.inf
+    for (a1, o1), (a2, o2) in zip(p, p[1:]):
+        ax, ay, dx, dy = (o1 - lo) * kx, (a1 - la) * ky, (o2 - o1) * kx, (a2 - a1) * ky
+        f = max(0, min(1, -(ax * dx + ay * dy) / (dx * dx + dy * dy or 1)))
+        best = min(best, math.hypot(ax + f * dx, ay + f * dy))
+    return best
+
+
 class Ground:
     """Airport ground maps (taxiways with their letters, taxilanes, aprons, terminals, gates, hold lines) from
     OpenStreetMap through the Overpass API (ODbL), fetched the first time someone looks at an airport (one
@@ -162,7 +173,7 @@ class Ground:
         if not els:
             els = self.overpass(self.query("").replace("{AREA}", f"(around:3500,{a[5]},{a[6]})"))
         r5 = lambda g: [[round(p["lat"], 5), round(p["lon"], 5)] for p in g if p]   # noqa: E731
-        out = {"tw": [], "tl": [], "ap": [], "tm": [], "pp": [], "hp": []}
+        out = {"tw": [], "tl": [], "ap": [], "tm": [], "pp": [], "hp": [], "sl": []}
         for e in els:
             t = e.get("tags") or {}
             k = t.get("aeroway")
@@ -191,6 +202,15 @@ class Ground:
                 elif k == "parking_position":
                     c = g[len(g) // 2]
                     out["pp"].append([ref, c[0], c[1]])
+                    if g[0] != g[-1]:
+                        out["sl"].append(g)     # a stand's lead-in line: which way an aircraft parked on it faces
+        # drawn either way round: the nose end goes last, the one nearer a terminal (with none within 150 m, as drawn:
+        # most end at the nose)
+        def to_tm(p):
+            return min([150] + [line_m(t, p[0], p[1]) for _, t in out["tm"]])
+        for g in out["sl"]:
+            if to_tm(g[0]) < to_tm(g[-1]):
+                g.reverse()
         return out
 
     def worker(self):
@@ -222,10 +242,12 @@ class Ground:
             return None, "unknown"
         p = self.path(ident)
         if os.path.exists(p):
-            if time.time() - os.path.getmtime(p) >= self.TTL:
-                self.ask(ident)                     # old: refresh it behind the copy we have
             with open(p, "rb") as f:
-                return f.read(), None
+                b = f.read()
+            # old, or from before the stands' lines were kept (sl): refresh it behind the copy we have
+            if time.time() - os.path.getmtime(p) >= self.TTL or b'"sl":' not in gzip.decompress(b):
+                self.ask(ident)
+            return b, None
         return None, self.ask(ident)
 
     def ask(self, ident):

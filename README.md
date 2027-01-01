@@ -91,7 +91,8 @@ directory on `sys.path`, so `site.py` can `import` the site's other modules and 
 - `providers()` (or `providers(airports=None)` to get the shared `core.Airports`), which returns a dict:
   - `traffic` (required): an object whose `get(lat, lon, nm)` returns
     `{ok, t, center:[lat, lon], nm, src, aircraft:[...]}`. Each aircraft is
-    `{id, cs, lat, lon, alt, gs, hdg, vs, ts, ground, air, type, reg, sq, emer}`, optionally with `hex`, and with
+    `{id, cs, lat, lon, alt, gs, hdg, vs, ts, ground, air, type, reg, sq, emer}`, optionally with `hex`, `nohdg` (the feed gave no
+    direction and `hdg` is a filler 0: parked, it's drawn facing as last reported, or along its stand's line), and with
     `ps` (`[letter, colour]`, a position symbol drawn instead of the dot), `l3` (a third data-block line in the air),
     `gt` (the second line of a ground tag) and `st` (a status line in the aircraft card); a recording passes these in
     its rows' last element, `x`.
