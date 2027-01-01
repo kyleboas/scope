@@ -433,7 +433,7 @@ const COAST_S = SITE.coast_s || 0, CST_AFTER = 12;
 // for ADS-B, 25-50 s for VATSIM, whose feed and the server's cache of it both lag), so a sim's whole list isn't coasting
 // SITE.report_jitter: the traffic is drawn this many seconds in the past, between reports already in (see take, below); the
 // live pages only, not a timelapse
-const DELAY = SITE.report_jitter ? SITE.delay_s || 30 : 0;
+const DELAY = SITE.report_jitter ? SITE.delay_s || 40 : 0;
 let FEED_AGE = DELAY;
 const late = (a, t = Date.now() / 1000) => t - a.ts - FEED_AGE;
 function coastable(a) {                // may this report be carried on past STALE_S
@@ -1444,7 +1444,8 @@ function keepCoast(a, all, now) {
 }
 // With SITE.report_jitter (Infinite Flight: a report every 16 s or so, 5 to 15 s old when it comes) nothing is guessed: the
 // traffic is drawn DELAY seconds in the past, each aircraft moving along a curve through the positions it reported, leaving
-// and arriving at each in the direction and at the speed it was going. 30 s covers the gap and the age together, so the next
+// and arriving at each in the direction and at the speed it was going. The next one can be needed 31 s after the last (the gap
+// and the age together), and its time is worked out to a few seconds either way: with 40 s the next
 // position is nearly always in before it's needed. When it isn't (a late report, or none), an aircraft in the air is carried
 // on from its last one as on the other sites, and eased back when the next comes; one on the ground waits where it is.
 // motion's entry: {reps: [its reports, oldest first, each with ets, when it was there], rate, off: what's being eased out}
@@ -1453,17 +1454,35 @@ const EASE_S = 6;
 const eastNm = (la, lo0, lo) => (((lo - lo0) + 540) % 360 - 180) * 60 * Math.cos(la * D2R);
 const shift = (la, lo, n, e) => [la + n / 60, ((lo + e / (60 * Math.cos(la * D2R))) + 540) % 360 - 180];
 const turnBy = (h0, h1) => ((h1 - h0 + 540) % 360) - 180;
+// a corner on the ground between reports p and q, x and y (nm east, north) apart: straight on, round a taxiway's turn, and
+// straight on, as the curve below would cut it. [east, north, track] at f (0 to 1) of the T s between them; null when it's no plain corner
+const TURN_R = .022;                   // nm, 40 m: an airliner's taxi turn
+function corner(p, q, x, y, d, T, f) {
+  const th = turnBy(p.hdg, q.hdg), a = Math.abs(th) * D2R; if (Math.abs(th) < 15 || Math.abs(th) > 150) return null;
+  const h = p.hdg * D2R, ux = Math.sin(h), uy = Math.cos(h), wx = Math.sin(q.hdg * D2R), wy = Math.cos(q.hdg * D2R), det = ux * wy - uy * wx;
+  const s0 = (x * wy - y * wx) / det, s1 = (ux * y - uy * x) / det;      // how far to where the two directions cross, and on from there
+  if (!(s0 > .001 && s1 > .001) || s0 + s1 > 2.5 * d) return null;
+  const k = Math.tan(a / 2), c = Math.min(s0, s1, TURN_R * k), R = c / k, L = s0 + s1 - 2 * c + R * a;
+  const v0 = Math.min(3 * L, p.gs / 3600 * T), v1 = Math.min(3 * L, q.gs / 3600 * T), f2 = f * f, f3 = f2 * f;
+  const s = (f3 - 2 * f2 + f) * v0 + (3 * f2 - 2 * f3) * L + (f3 - f2) * v1;     // how far along it, from the one speed to the other
+  if (s <= s0 - c) return [ux * s, uy * s, p.hdg];
+  if (s >= s0 - c + R * a) { const b = L - s; return [x - wx * b, y - wy * b, q.hdg]; }
+  const g = Math.sign(th), b = (s - s0 + c) / R, r = h + g * b;                  // round the turn: its centre is R to the side
+  return [ux * (s0 - c) + g * R * (Math.cos(h) - Math.cos(r)), uy * (s0 - c) + g * R * (Math.sin(r) - Math.sin(h)), (r / D2R + 360) % 360];
+}
 function legPos(p, q, t) {             // [lat, lon, track] at t, between reports p and q
   const T = q.ets - p.ets, f = Math.max(0, Math.min(1, (t - p.ets) / T)), f2 = f * f, f3 = f2 * f;
   const x = eastNm((p.lat + q.lat) / 2, p.lon, q.lon), y = (q.lat - p.lat) * 60, d = Math.hypot(x, y), hdg = (p.hdg + turnBy(p.hdg, q.hdg) * f + 360) % 360;
   if (d > Math.max(3, (p.gs + q.gs) / 3600 * T)) return f < 1 ? [p.lat, p.lon, p.hdg] : [q.lat, q.lon, q.hdg];   // farther than it can have flown: it jumps
   if (d < .003) return [p.lat, p.lon, hdg];
+  const k = Math.cos((p.lat + q.lat) / 2 * D2R) / Math.cos(p.lat * D2R);      // (x is in nm at the middle of the leg, shift's at p)
+  const c = p.ground && q.ground && corner(p, q, x, y, d, T, f);
+  if (c) return [...shift(p.lat, p.lon, c[1], c[0] / k), c[2]];
   // the tangents, no longer than makes a clean corner (so a stop or a quick turn doesn't overshoot or loop)
   const tan = r => { const v = r.gs / 3600 * T; if (!(r.gs > 2)) return [0, 0];
     const ux = Math.sin(r.hdg * D2R), uy = Math.cos(r.hdg * D2R), l = Math.min(v, d * (1.2 + .8 * Math.max(0, (ux * x + uy * y) / d))); return [ux * l, uy * l]; };
   const [ax, ay] = tan(p), [bx, by] = tan(q), h1 = f3 - 2 * f2 + f, h2 = 3 * f2 - 2 * f3, h3 = f3 - f2, d1 = 3 * f2 - 4 * f + 1, d2 = 6 * (f - f2), d3 = 3 * f2 - 2 * f;
   const vx = d1 * ax + d2 * x + d3 * bx, vy = d1 * ay + d2 * y + d3 * by;
-  const k = Math.cos((p.lat + q.lat) / 2 * D2R) / Math.cos(p.lat * D2R);      // (x is in nm at the middle of the leg, shift's at p)
   return [...shift(p.lat, p.lon, h1 * ay + h2 * y + h3 * by, (h1 * ax + h2 * x + h3 * bx) / k), Math.hypot(vx, vy) > .01 ? (Math.atan2(vx, vy) / D2R + 360) % 360 : hdg];
 }
 const legAt = (R, t) => { let i = R.length - 1; while (i >= 0 && R[i].ets > t) i--; return i; };   // the last report at or before t, -1 when none
