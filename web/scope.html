@@ -502,7 +502,7 @@ const L_DEFAULT = { star:true, approach:true, sid:true, allproc:false, nearby:fa
             finals:true, taxi:true, taxinames:false, gatenames:false, states:true, borders:true, coast:true, centers:false, ctrnames:true, airspace:false, asalt:true, plan:true, trails:true, ptl:true, fltrails:true, tags:true, fartags:true, aprontags:false, ground:true, boats:false, world:true, est:true, basemap:'',
             radar:false, sigmet:false, airmet:false, cwa:false, pirep:false, airep:false };
 const APT_FAR = 150;                   // view half-width (nm) past which only the picked airport is drawn
-const MAX_LIVE_NM = 250, HALF_MIN = 0.05, GND_HALF = 0.6, HALF_GLOBE = R_NM * 1.12;
+const MAX_LIVE_NM = 250, HALF_MIN = 0.05, OPEN_HALF = 0.45, HALF_GLOBE = R_NM * 1.12;
 
 // scope tiles (one, big + small, even split, as on atcscope): each has its own canvas, view and layers;
 // use(s) points cv / ctx / map / view / drawn / L at one of them. Outside drawing and input handlers they
@@ -525,7 +525,7 @@ function makeScope(v) {
   const el = document.createElement('div'), n = scopes.length; el.className = 'tile';
   el.innerHTML = `<canvas></canvas><div class="layers" hidden></div><div class="views">${n ? '' : '<button data-layout></button>'}` +
     `<button data-layers title="Layers" aria-label="Layers">${ico('layers')}</button>` + (n ? '<button data-apt></button>' : '') +
-    (BASEMAPS_ON ? '<button data-bm title="Map background: the scope (black) or a street map (click to change)"></button>' : '') + '<button data-v="' + GND_HALF + '">GND</button><button data-v="3">FLD</button><button data-v="40">APP</button><button data-v="250">CTR</button><button data-v="globe">GLOBE</button></div>' +
+    (BASEMAPS_ON ? '<button data-bm title="Map background: the scope (black) or a street map (click to change)"></button>' : '') + '<button data-v="0.6">GND</button><button data-v="3">FLD</button><button data-v="40">APP</button><button data-v="250">CTR</button><button data-v="globe">GLOBE</button></div>' +
     (n ? '<div class="tapt" hidden><input placeholder="Airport for this scope..." autocomplete="off" spellcheck="false"><div class="r"></div></div>' : '');
   $('tiles').appendChild(el);
   const c = el.querySelector('canvas'), m = document.createElement('canvas');
@@ -626,16 +626,10 @@ function fitStep(s) {
   const roomW = Math.max(w * .5, w - 2 * side), roomH = Math.max(h * .4, h - top - bot);
   const kw = roomW / Math.max(.3, (b[3] - b[2]) * 60 * cl), kh = roomH / Math.max(.3, (b[1] - b[0]) * 60), all = Math.min(kw, kh);   // pixels per nm
   // an airport of another shape than the scope (a wide one in a narrow scope) would sit small in the middle: closer then, until it
-  // fills the scope both ways or is as close as GND, over the gates, with its far ends off the sides
-  const k = Math.max(all, Math.min(Math.max(kw, kh), Math.min(w, h) / (2 * GND_HALF)));
-  let la = (b[0] + b[1]) / 2, lo = (b[2] + b[3]) / 2;
-  if (k > all) {
-    const pts = (g && g.pp && g.pp.length ? g.pp.map(p => [p[1], off(p[2])]) : g && g.ap ? g.ap.flat().map(p => [p[0], off(p[1])]) : []).filter(([y, x]) => y >= b[0] && y <= b[1] && x >= b[2] && x <= b[3]);
-    const mid = i => pts.map(p => p[i]).sort((x, y) => x - y)[pts.length >> 1];
-    const keep = (v, lo1, hi1, half) => hi1 - lo1 <= 2 * half ? (lo1 + hi1) / 2 : Math.max(lo1 + half, Math.min(hi1 - half, v));   // no empty room past the airport's edge
-    if (pts.length) { la = mid(0); lo = mid(1); }
-    la = keep(la, b[0], b[1], roomH / 2 / k / 60); lo = keep(lo, b[2], b[3], roomW / 2 / k / 60 / cl);
-  }
+  // fills the scope both ways (no closer than OPEN_HALF for that), around the airport's own point, with its far ends off the sides
+  const k = Math.max(all, Math.min(Math.max(kw, kh), Math.min(w, h) / (2 * OPEN_HALF)));
+  const keep = (v, lo1, hi1, half) => hi1 - lo1 <= 2 * half + 1e-9 ? (lo1 + hi1) / 2 : Math.max(lo1 + half, Math.min(hi1 - half, v));   // no empty room past the airport's edge
+  const la = keep(a[5], b[0], b[1], roomH / 2 / k / 60), lo = keep(0, b[2], b[3], roomW / 2 / k / 60 / cl);
   s.view.half = Math.max(HALF_MIN, Math.min(w, h) / (2 * k));
   s.view.lat = la + (h - top - bot > h * .4 ? (top - bot) / 2 / k / 60 : 0);
   s.view.lon = ((a[6] + lo + 540) % 360) - 180;
@@ -646,7 +640,7 @@ function onCv(type, fn, opts) {
   for (const s of scopes) s.cv.addEventListener(type, e => { use(s); active = s; try { fn(e); } finally { s.drawn = drawn; use(scopes[0]); } }, opts);
 }
 let home = null;                       // the airport picked (range rings): [ident, iata, name, city, country, lat, lon, elev, kind]
-let homeCardShut = false;              // its card closed with ✕: the airport stays picked (rings, filters)
+let homeCardShut = true;               // its card is shut until asked for (its button in the header, or a tap on it again on the map), then stays open until ✕, from airport to airport
 let S = null, sel = null, hover = null, follow = null;   // follow: { id, s } the aircraft kept in the middle of scope s
 const motion = new Map(), hist = new Map();
 let LINES = null, MAJOR = [], KSFO = null;
@@ -2377,7 +2371,7 @@ function select(id) {
 }
 let homeInfo = null;
 function setHome(a, fly, half) {
-  home = a; ckSave(a); homeCardShut = false; select(null); procSel = null; flowMem.clear();
+  home = a; ckSave(a); select(null); procSel = null; flowMem.clear();
   if (S) updateFlow(); renderFlt();
   if (!procs.has(a[0])) loadProcs(a[5], a[6], 30, a[0]);
   fetch('/api/live/airport?id=' + encodeURIComponent(a[0])).then(r => r.json()).then(j => { homeInfo = j; mapKey = ''; renderCard(); }).catch(() => {});
@@ -2389,7 +2383,7 @@ function setHome(a, fly, half) {
 function updateSide() {
   const b = document.body, was = b.className;
   b.classList.toggle('noApt', !home); b.classList.toggle('noCard', $('card').style.display === 'none');
-  b.classList.toggle('sideShut', !!home && homeCardShut && !sel);   // the airport card closed with ✕: no side panel (the Info button reopens it on phones)
+  b.classList.toggle('sideShut', !!home && homeCardShut && !sel);   // the airport card shut: no side panel (the airport's button in the header opens it)
   if (!home && !sel) b.classList.remove('listOpen');
   metarHead(); const lt = home ? home[0] : 'Info'; if ($('listBtn').textContent !== lt) $('listBtn').textContent = lt; $('listBtn').title = home ? `${home[0]} information (the airport's card)` : '';
   playUpd();
