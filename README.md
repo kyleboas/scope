@@ -153,7 +153,9 @@ Anything every site can use belongs in scope (`scope/` or `web/scope.html`), not
   publishes a new CIFP every 28 days; the one included is cycle 2611.
 - `python3 -I tools/build_ils.py nav.dat.gz` writes `livedata/ils.json`, the world's ILS and localizers (Robin Peel's
   navaids, GPL, cycle 2013.10; see the script for the download), matched to the runways in `livedata/airports.json`.
-  The page draws a 10 nm final along each localizer, and along the runway itself on long runways that have none on file.
+  The page draws a 10 nm final along each localizer, and along the runway itself on long runways that have none on file:
+  dashes 1 nm long and 1 nm apart, with a tick every 5 nm, so distance to the runway can be read off it.
+  Approaches are dashed the same way, in step with the final.
 - `web/geo/ksfo.json` holds KSFO's extended finals, from the atcscope project.
 - FAA charts aren't stored: `/api/live/charts?id=` lists the airport's charts in the current d-TPP cycle (the cycle's index
   is read from aeronav.faa.gov once a cycle and cached); the card links each PDF on aeronav.faa.gov.
