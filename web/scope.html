@@ -941,7 +941,7 @@ function drawTiles(c, B) {
 function basemapCredit(c) {
   const B = BASEMAPS[L.basemap], osm = B && /OpenStreetMap/.test(B.credit);
   const t = [B && B.credit, radarShown() && radarSrc().credit,
-    !osm && L.taxi && view.half < 4 && groundsShown().length && 'ground map data © OpenStreetMap contributors',
+    !osm && L.taxi && view.half < 4 && groundsShown().length && 'Ground map data © OpenStreetMap contributors',
     L.centers && CENTERS && 'Center boundaries VATSpy (CC BY-SA 4.0)'].filter(Boolean).flatMap(x => x.split(' · ')); if (!t.length) return; const d = dpr();
   c.font = `${10 * d}px ui-monospace, Menlo, monospace`; c.textAlign = 'right'; c.fillStyle = '#9a9a9a'; c.shadowColor = '#000'; c.shadowBlur = 3 * d;
   // as many to a line as fit the scope's width, the last line just above whichever bottom controls it would run into
@@ -991,7 +991,7 @@ async function loadNexrad() {
     // the scan's own tiles (by its time): IEM's "latest" ones are cached apart, so neighbours can be from different scans
     const hm = v.slice(11, 16).replace(':', ''), ts = v.slice(0, 16).replace(/\D/g, '');
     x.src = { id:'nx' + x.id + v, v, urls:[(z, tx, ty) => `${IEM}/cache/tile.py/1.0.0/ridge::${x.id}-N0B-${ts}/${z}/${tx}/${ty}.png`], max:8, alpha:.75, filter:nxFilter,
-              prev:x.src && { ...x.src, prev:null }, credit:`radar ${x.icao} ${hm}Z (NWS, IEM)` };
+              prev:x.src && { ...x.src, prev:null }, credit:`Radar ${x.icao} ${hm}Z (NWS, IEM)` };
   }
   mapKey = '';
 }
@@ -1016,7 +1016,7 @@ async function loadRadar() {
     if (RADAR && RADAR.id === f.path) return;
     const u = j.host + f.path, hm = new Date(f.time * 1000).toISOString().slice(11, 16).replace(':', '');
     RADAR = { id:f.path, urls:[(z, x, y) => `${u}/256/${z}/${x}/${y}/2/1_1.png`], max:7, alpha:.7, prev:RADAR && { ...RADAR, prev:null },
-              credit:`radar ${hm}Z · weather data by RainViewer` };
+              credit:`Radar ${hm}Z · Weather data by RainViewer` };
     mapKey = '';
   } catch (e) { radarT = Date.now() - RADAR_MS + 30000; }
 }
