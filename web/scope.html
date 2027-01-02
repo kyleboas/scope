@@ -1550,6 +1550,37 @@ function wayPos(w, p, q, T, f) {
   const h = a[2] + turnBy(a[2], b[2]) * u + w.d0 * Math.max(0, 1 - s / e) + w.d1 * Math.max(0, 1 - (w.L - s) / e);
   return [...w.net.ll(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u), (h + 720) % 360];
 }
+// An aircraft taxiing when the page first hears of it: where it came from isn't known, and the traffic is drawn DELAY s back, so
+// it would stand still until then. It's brought to its first report r at its speed instead, back along the taxiway it's on, the
+// straightest way at each junction (without a map, or off it: straight). backWay: [[x, y, track, how far before r], ...] in net's metres
+function backWay(net, r, far) {
+  const a = onNet(net, r)[0]; if (!a) return null;
+  const { X, Y, segs, to } = net, o = net.xy(r.lat, r.lon), ox = o[0] - a[2], oy = o[1] - a[3], P = [[o[0], o[1], r.hdg, 0]];
+  let e = a[0], L = a[1];
+  for (let n = 0; n < 400; n++) {
+    const u = segs[e][0]; if (L > .5) P.push([X[u] + ox, Y[u] + oy, segs[e][3], L]); if (L >= far) break;
+    let best = null, turn = 60;          // (the way into u is a segment out of it, the other way round)
+    for (const k of to[u] || []) { const t = Math.abs(turnBy(segs[k][3] + 180, segs[e][3])); if (t < turn) { turn = t; best = k; } }
+    if (best === null) { const h = segs[e][3] * D2R, d = far - L; P.push([X[u] + ox - Math.sin(h) * d, Y[u] + oy - Math.cos(h) * d, segs[e][3], far]); break; }
+    const v = segs[best][1]; L += segs[best][2]; e = (to[v] || []).find(k => segs[k][1] === u); if (e === undefined) break;
+  }
+  return P.length > 1 ? { net, P } : null;
+}
+function backPos(r, dt) {              // where r was dt s before it was reported
+  const d = r.gs * .5144 * dt, w = r.back; if (!w) return [...dest(r.lat, r.lon, r.hdg + 180, d / 1852), r.hdg];
+  const P = w.P; let i = 1; while (i < P.length - 1 && P[i][3] < d) i++;
+  const a = P[i - 1], b = P[i], u = Math.min(1, (d - a[3]) / (b[3] - a[3])), c = P[Math.min(P.length - 1, i + 1)];      // b[2]: the track from b to a
+  const near = Math.min(12, (b[3] - a[3]) / 2), past = b[3] - d, turn = past < near && c !== b ? turnBy(b[2], c[2]) * (1 - Math.max(0, past) / near) / 2 : d - a[3] < near && i > 1 ? turnBy(b[2], a[2]) * (1 - (d - a[3]) / near) / 2 : 0;
+  return [...w.net.ll(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u), (b[2] + turn + 720) % 360];
+}
+function findBack(r) {                 // r.back, looked for again when a ground map comes in; true when it's now another way
+  if (r.backGen === groundGen) return false;
+  r.backGen = groundGen; if (r.back) return false;
+  for (const [id, g] of ground) { if (typeof g !== 'object' || !g.tw || !g.tw.length) continue;
+    const [la, lo] = g.tw[0][1][0]; if (gc(la, lo, r.lat, r.lon) > 6) continue;
+    const ap = areaAps.get(id) || (home && home[0] === id ? home : null); r.back = backWay(taxiNet(g, ap && ap[9]), r, r.gs * .5144 * (DELAY + JIT_MAX)); if (r.back) return true; }
+  return false;
+}
 // a corner on the ground between reports p and q, x and y (nm east, north) apart: straight on, round a taxiway's turn, and
 // straight on, as the curve below would cut it. [east, north, track] at f (0 to 1) of the T s between them; null when it's no plain corner
 const TURN_R = .022;                   // nm, 40 m: an airliner's taxi turn
@@ -1585,7 +1616,8 @@ const legAt = (R, t) => { let i = R.length - 1; while (i >= 0 && R[i].ets > t) i
 function playPos(R, rate, t) {         // where reports R put it at t (already DELAY back)
   const i = legAt(R, t), r = R[Math.max(0, i)];
   if (i >= 0 && i < R.length - 1) return legPos(r, R[i + 1], t);
-  if (r.ground || !(r.gs > 2)) return [r.lat, r.lon, r.hdg];
+  if (!(r.gs > 2) || (r.ground && i >= 0)) return [r.lat, r.lon, r.hdg];
+  if (r.ground) return backPos(r, Math.min(DELAY + JIT_MAX, r.ets - t));
   return i < 0 ? [...dest(r.lat, r.lon, r.hdg + 180, r.gs / 3600 * Math.min(DELAY + JIT_MAX, r.ets - t)), r.hdg]   // just picked up: on its way to its first report
     : track(r, rate, t, r.ets);
 }
@@ -1617,7 +1649,11 @@ function deadReckon(a, t = Date.now() / 1000) { const m = motion.get(a.id);
   return track(a, m ? m.rate : 0, t); }
 function pos(a, t = Date.now() / 1000) {   // [lat, lon, track] as drawn now
   if (delayed()) {
-    const m = motion.get(a.id), q = m && m.reps ? playPos(m.reps, m.rate, t - DELAY) : playPos([{ ...a, ets: a.ts }], 0, t - DELAY), o = m && m.off;
+    const m = motion.get(a.id), r = m && m.reps && m.reps[0];
+    if (r && r.ground && r.gs > 2 && r.ets > t - DELAY && r.backGen !== groundGen) {   // the map has come since: eased onto its taxiway
+      const first = r.backGen === undefined, p = first ? null : playPos(m.reps, m.rate, t - DELAY);
+      if (findBack(r) && p) { const q = playPos(m.reps, m.rate, t - DELAY); m.off = { n: (p[0] - q[0]) * 60, e: eastNm(q[0], q[1], p[1]), h: turnBy(q[2], p[2]), t0: t }; } }
+    const q = m && m.reps ? playPos(m.reps, m.rate, t - DELAY) : playPos([{ ...a, ets: a.ts }], 0, t - DELAY), o = m && m.off;
     if (!o) return q;
     let f = Math.max(0, (t - o.t0) / EASE_S); if (f >= 1) return q;
     f = 1 - f * f * (3 - 2 * f);
