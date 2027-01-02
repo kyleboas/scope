@@ -24,7 +24,7 @@
            background:linear-gradient(#000d, #0008 60%, #0000); pointer-events:none;
            font:12px var(--mono); color:var(--dim); white-space:nowrap; min-width:0; text-shadow:0 0 3px #000, 0 0 6px #000; }
   header > * { pointer-events:auto; }
-  :root { --top:calc(var(--hh, 40px) - 4px); }   /* where things pinned to the map's top go: just under the header */
+  body { --top:calc(var(--hh, 40px) - 4px); }   /* where things pinned to the map's top go: just under the header (on body, where resize() sets --hh: on :root it would always be the 40px) */
   #clock { font:600 14px var(--mono); color:var(--fg); margin-right:4px; }
   #status { overflow:hidden; text-overflow:ellipsis; min-width:0; flex:1; }
   #hmetar { font:11px var(--mono); color:var(--fg2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; flex:0 1 auto; }
